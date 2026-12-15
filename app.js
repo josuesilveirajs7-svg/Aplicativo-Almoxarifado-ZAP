@@ -69,7 +69,7 @@ function vibrar(ms) { try { navigator.vibrate && navigator.vibrate(ms || 60); } 
 /* Janela (folha que sobe) */
 function janela(titulo, html, aoAbrir) {
   const c = $('#janela-caixa');
-  c.innerHTML = `<div class="cab"><h2>${esc(titulo)}</h2><button class="fechar" aria-label="Fechar">✕</button></div>${html}`;
+  c.innerHTML = `<div class="cab"><h2>${esc(titulo)}</h2><button class="fechar" aria-label="Fechar"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${html}`;
   $('#janela').classList.remove('oculto');
   c.querySelector('.fechar').onclick = fecharJanela;
   c.scrollTop = 0;
@@ -258,7 +258,7 @@ async function iniciar() {
     }
     await carregarBase();
   } catch (e) { return mostrarLogin(traduz(e.message)); }
-  $('#abertura').classList.add('oculto'); $('#topo').classList.remove('oculto'); $('#main').classList.remove('oculto');
+  $('#abertura').classList.add('oculto'); $('#topo').classList.remove('oculto'); $('#main').classList.remove('oculto'); $('#nav').classList.remove('oculto');
   rotear();
 }
 
@@ -270,6 +270,7 @@ async function rotear() {
   if (!S.user) return;
   const r = rota(); const fn = TELAS[r.tela] || TELAS.inicio;
   $('#voltar').classList.toggle('oculto', r.tela === 'inicio');
+  $$('#nav [data-nav]').forEach(b => b.classList.toggle('ativo', b.dataset.nav === r.tela));
   window.scrollTo(0, 0); fecharJanela(); fecharCamera();
   const m = $('#main'); m.innerHTML = '<div class="carregando">Carregando…</div>';
   try { await fn(m, r); }
@@ -283,26 +284,35 @@ function abas(lista, atual, base) {
   return `<div class="abas">${lista.map(([k, t]) => `<button class="${k === atual ? 'ativo' : ''}" onclick="ir('${base}/${k}')">${t}</button>`).join('')}</div>`;
 }
 
-/* ---------------- início ---------------- */
-const ICONES = {
-  ferr: '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>',
-  bipar: '<svg viewBox="0 0 24 24"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>',
-  emp: '<svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/></svg>',
-  malas: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12h18"/></svg>',
-  pmoc: '<svg viewBox="0 0 24 24"><path d="M3 16V8h11v8M14 11h4l3 3v2h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
-  dem: '<svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg>',
-  cobre: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>',
-  cad: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
-  sair: '<svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>'
+/* ---------------- ícones ---------------- */
+const SVG = d => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
+const ICO = {
+  saida: SVG('<path d="M7 17L17 7M9 7h8v8"/>'), devol: SVG('<path d="M17 7L7 17M15 17H7V9"/>'),
+  cam: SVG('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+  ok: SVG('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>'), alerta: SVG('<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>'),
+  info: SVG('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/>'), x: SVG('<path d="M6 6l12 12M18 6L6 18"/>'),
+  doc: SVG('<path d="M7 3h7l5 5v13H7zM14 3v5h5"/>'), mais: SVG('<path d="M12 5v14M5 12h14"/>'),
+  ferr: SVG('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>'),
+  troca: SVG('<path d="M4 8h13l-3-3M20 16H7l3 3"/>'), emp: SVG('<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h4"/>'),
+  malas: SVG('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 12.5h18"/>'),
+  pmoc: SVG('<path d="M3 16V8h11v8M14 11h4l3 3v2h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>'),
+  dem: SVG('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12l2 2 4-4"/>'),
+  cobre: SVG('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>'),
+  cad: SVG('<path d="M4 7h16M4 12h16M4 17h10"/>'), sair: SVG('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>')
 };
+const ICONES = ICO;
+const setaMov = t => `<span class="seta ${t === 'SAÍDA' ? 's' : 'd'}">${t === 'SAÍDA' ? ICO.saida : ICO.devol}</span>`;
+const respHtml = (tipo, txt) => `<div class="resp ${tipo}">${tipo === 'ok' ? ICO.ok : tipo === 'erro' ? ICO.alerta : ICO.info}<div>${txt}</div></div>`;
+
+/* ---------------- início ---------------- */
 TELAS.inicio = async m => {
-  titulo('Almoxarifado ZAP');
+  titulo('Almoxarifado');
   const hoje = hojeK(), mesK = hoje.slice(0, 7);
   const [emp, dem, mu, mp, rep] = await Promise.all([
     q(sb.from('emprestimos').select('id,tecnico,previsao,ferramentas').neq('situacao', 'Devolvido')),
     q(sb.from('demandas').select('*').neq('situacao', 'Feita').order('prazo')),
     q(sb.from('malas_ultima').select('mala,data')),
-    q(sb.from('malas_pendentes').select('id', { count: 'exact', head: false })),
+    q(sb.from('malas_pendentes').select('id')),
     q(sb.from('pmoc_conferencias').select('id').gt('repor', 0).eq('entregue', 'Não'))
   ]);
   const fora = S.ferr.filter(f => f.status === 'EM USO');
@@ -312,33 +322,32 @@ TELAS.inicio = async m => {
   const faltaMala = S.malas.filter(x => x.ativa && (ultMala[x.numero] || '').slice(0, 7) !== mesK);
   const p = partes(new Date());
   const ola = Number(p.hour) < 12 ? 'Bom dia' : Number(p.hour) < 18 ? 'Boa tarde' : 'Boa noite';
+  const semana = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, weekday: 'long' }).format(new Date());
   const avisos = [];
-  atras.forEach(e => avisos.push(['v', `Empréstimo atrasado: <b>${esc(e.tecnico)}</b> — ${esc(String(e.ferramentas).split('\n')[0])}`, '#ferr/emp']));
+  atras.forEach(e => avisos.push(['v', `Empréstimo atrasado com <b>${esc(e.tecnico)}</b>: ${esc(String(e.ferramentas).split('\n')[0])}`, '#ferr/emp']));
   demAtr.forEach(d => avisos.push([d.prazo < hoje ? 'v' : '', `${d.prazo < hoje ? 'Demanda vencida' : 'Demanda para hoje'}: <b>${esc(d.descricao)}</b>`, '#dem']));
   fora.filter(f => f.desde && Date.now() - new Date(f.desde) > 2 * 864e5).forEach(f => avisos.push(['', `${esc(f.descricao)} (${esc(f.codigo)}) está com <b>${esc((funcDe(f.com_funcionario) || {}).nome || '?')}</b> há ${haQuanto(f.desde)}`, '#ferr/fora']));
-  if (rep.length) avisos.push(['', `PMOC: ${rep.length} ${rep.length === 1 ? 'item para repor' : 'itens para repor'} nos carros`, '#pmoc']);
+  if (rep.length) avisos.push(['', `${rep.length} ${rep.length === 1 ? 'item para repor' : 'itens para repor'} nos carros da PMOC`, '#pmoc']);
+  const nome = S.eu && S.eu.nome ? S.eu.nome.split(' ')[0] : '';
   m.innerHTML = `
-    <p style="margin:2px 2px 12px"><b>${ola}${S.eu && S.eu.nome ? ', ' + esc(S.eu.nome.split(' ')[0]) : ''}!</b> <span class="muted">${p.day} de ${MESES[Number(p.month) - 1]}</span></p>
-    <div class="painel">
-      <button class="indic ${fora.length ? '' : ''}" onclick="ir('ferr/fora')"><b>${fora.length}</b><span>ferramentas fora</span></button>
-      <button class="indic ${atras.length ? 'alerta' : ''}" onclick="ir('ferr/emp')"><b>${emp.length}</b><span>empréstimos${atras.length ? ' · ' + atras.length + ' atras.' : ''}</span></button>
-      <button class="indic ${demAtr.length ? 'alerta' : ''}" onclick="ir('dem')"><b>${dem.length}</b><span>demandas abertas</span></button>
-      <button class="indic" onclick="ir('malas')"><b>${faltaMala.length}</b><span>malas a conferir</span></button>
-      <button class="indic ${mp.length ? 'alerta' : ''}" onclick="ir('malas')"><b>${mp.length}</b><span>pendências malas</span></button>
-      <button class="indic" onclick="ir('pmoc')"><b>${rep.length}</b><span>repor na PMOC</span></button>
-    </div>
-    ${avisos.length ? `<div class="titulo-sec">Atenção</div><div class="cartao">${avisos.slice(0, 12).map(a => `<div class="aviso" onclick="location.hash='${a[2]}'"><span class="pt ${a[0]}"></span><div>${a[1]}</div></div>`).join('')}</div>` : ''}
-    <div class="titulo-sec">Menu</div>
-    <div class="menu">
-      <button onclick="ir('ferr/bipar')">${ICONES.bipar}<span>Entregar / Devolver</span></button>
-      <button onclick="ir('ferr/emp')">${ICONES.emp}<span>Empréstimos</span></button>
-      <button onclick="ir('ferr/fora')">${ICONES.ferr}<span>Ferramentas</span></button>
-      <button onclick="ir('malas')">${ICONES.malas}<span>Malas</span></button>
-      <button onclick="ir('pmoc')">${ICONES.pmoc}<span>PMOC</span></button>
-      <button onclick="ir('dem')">${ICONES.dem}<span>Demandas</span></button>
-      <button onclick="ir('cobre')">${ICONES.cobre}<span>Cobre</span></button>
-      <button onclick="ir('cad')">${ICONES.cad}<span>Cadastros</span></button>
-      <button onclick="sair()">${ICONES.sair}<span>Sair</span></button>
+    <section class="hero">
+      <h2>${ola}${nome ? ', ' + esc(nome) : ''}</h2>
+      <div class="data">${semana.charAt(0).toUpperCase() + semana.slice(1)}, ${Number(p.day)} de ${MESES[Number(p.month) - 1]}</div>
+      <div class="numeros">
+        <button onclick="ir('ferr/fora')"><b>${fora.length}</b><span>ferramentas com a equipe</span></button>
+        <button class="${atras.length ? 'alerta' : ''}" onclick="ir('ferr/emp')"><b>${emp.length}</b><span>empréstimos abertos${atras.length ? `<br><em style="font-style:normal;color:#FFB4A6">${atras.length} ${atras.length === 1 ? 'atrasado' : 'atrasados'}</em>` : ''}</span></button>
+        <button class="${demAtr.length ? 'alerta' : ''}" onclick="ir('dem')"><b>${dem.length}</b><span>demandas abertas</span></button>
+      </div>
+    </section>
+    ${avisos.length ? `<div class="titulo-sec">Precisa de atenção <small>${avisos.length}</small></div><div class="cartao">${avisos.slice(0, 10).map(a => `<div class="aviso" onclick="location.hash='${a[2]}'"><span class="pt ${a[0]}"></span><div>${a[1]}</div></div>`).join('')}</div>` : ''}
+    <div class="titulo-sec">Atalhos</div>
+    <div class="atalhos">
+      <button onclick="ir('ferr/bipar')"><span class="chip">${ICO.troca}</span><span><b>Entregar / Devolver</b><small>${fora.length} fora agora</small></span></button>
+      <button onclick="ir('ferr/emp')"><span class="chip">${ICO.emp}</span><span><b>Empréstimos</b><small>${emp.length} abertos</small></span></button>
+      <button onclick="ir('malas')"><span class="chip">${ICO.malas}</span><span><b>Malas</b><small>${faltaMala.length} a conferir · ${mp.length} pendências</small></span></button>
+      <button onclick="ir('pmoc')"><span class="chip">${ICO.pmoc}</span><span><b>PMOC</b><small>${rep.length} para repor</small></span></button>
+      <button onclick="ir('cobre')"><span class="chip">${ICO.cobre}</span><span><b>Cobre</b><small>kg em metros</small></span></button>
+      <button onclick="ir('cad')"><span class="chip">${ICO.cad}</span><span><b>Cadastros</b><small>ferramentas, pessoas, peças</small></span></button>
     </div>
     <p class="rodape">ZAP Almoxarifado · Desenvolvido por Josué Silveira</p>`;
 };
@@ -375,18 +384,18 @@ function interpretarBipe(txt) {
 function telaBipar(m, topo) {
   m.innerHTML = topo + `
     <div class="cartao">
-      <p class="muted" style="margin:0 0 8px">Para <b>entregar</b>: digite o código da ferramenta e o nome de quem vai levar (ex.: PAR3 BAHIA).<br>Para <b>devolver</b>: digite só o código da ferramenta (ex.: PAR3).</p>
+      <p class="dica">Para <b>entregar</b>: digite o código da ferramenta e o nome de quem vai levar (ex.: PAR3 BAHIA).<br>Para <b>devolver</b>: digite só o código da ferramenta (ex.: PAR3).</p>
       <form class="bipar-box" id="bp-form"><input id="bp-txt" placeholder="Ex.: PAR3 BAHIA" autocomplete="off" autocapitalize="characters" enterkeyhint="send"><button class="btn cheio" type="submit">OK</button></form>
-      <div class="linha-btns" style="margin-top:10px"><button class="btn" id="bp-cam">📷 Ler etiqueta com a câmera</button></div>
+      <div class="linha-btns" style="margin-top:10px"><button class="btn" id="bp-cam">${ICO.cam} Ler etiqueta com a câmera</button></div>
       <div id="bp-resp"></div>
     </div>
-    <div class="titulo-sec">Últimos registros</div>
+    <div class="titulo-sec">Últimas entregas e devoluções</div>
     <div class="lista" id="bp-hist"><div class="carregando">…</div></div>`;
   const inp = $('#bp-txt'), resp = $('#bp-resp');
-  const mostrar = (html, tipo) => resp.innerHTML = `<div class="resp ${tipo}">${html}</div>`;
+  const mostrar = (html, tipo) => resp.innerHTML = respHtml(tipo, html);
   async function hist() {
     const h = await q(sb.from('ferr_movimentos').select('*').order('data', { ascending: false }).limit(25));
-    $('#bp-hist').innerHTML = h.length ? h.map(x => `<div class="item" style="cursor:default"><div class="tx"><b>${x.tipo === 'SAÍDA' ? '📤' : '📥'} ${esc(x.descricao)} (${esc(x.ferramenta)})</b><small>${x.tipo === 'SAÍDA' ? 'Entregue a' : 'Devolvida por'} ${esc(x.nome || '?')} · ${dataBR(x.data, true)}${x.por ? ' · ' + esc(x.por) : ''}</small></div></div>`).join('') : '<div class="vazio">Nada ainda.</div>';
+    $('#bp-hist').innerHTML = h.length ? h.map(x => `<div class="item" style="cursor:default">${setaMov(x.tipo)}<div class="tx"><b>${esc(x.descricao)} (${esc(x.ferramenta)})</b><small>${x.tipo === 'SAÍDA' ? 'Entregue a' : 'Devolvida por'} ${esc(x.nome || '?')} · ${dataBR(x.data, true)}${x.por ? ' · ' + esc(x.por) : ''}</small></div></div>`).join('') : '<div class="vazio">Nada ainda.</div>';
   }
   async function registrar(txt) {
     const it = interpretarBipe(txt);
@@ -399,7 +408,7 @@ function telaBipar(m, topo) {
       else { linhas.push([data.ok ? 'ok' : 'erro', data.msg]); if (data.ok) algumOk = true; }
     }
     vibrar(algumOk ? 60 : 200);
-    resp.innerHTML = linhas.map(l => `<div class="resp ${l[0]}">${l[0] === 'ok' ? '✅ ' : '⚠️ '}${esc(l[1])}</div>`).join('');
+    resp.innerHTML = linhas.map(l => respHtml(l[0], esc(l[1]))).join('');
     inp.value = '';
     await recarregarFerr(); hist();
   }
@@ -437,7 +446,7 @@ function telaFora(m, topo) {
     ${grupos[k].map(f => `<div class="item" style="cursor:default"><div class="foto" style="${f.foto_url ? `background-image:url('${esc(f.foto_url)}')` : ''}">${f.foto_url ? '' : esc(f.codigo)}</div>
       <div class="tx"><b>${esc(f.descricao)}</b><small>${esc(f.codigo)} · há ${f.desde ? haQuanto(f.desde) : '?'}</small></div>
       <div class="dir"><button class="btn peq" data-dev="${esc(f.codigo)}">Devolver</button></div></div>`).join('')}</div>`).join('')
-    : '<div class="cartao vazio">Todas as ferramentas estão no almoxarifado. 👍</div>') +
+    : '<div class="cartao vazio">Todas as ferramentas estão no almoxarifado.</div>') +
     (fx.length ? `<div class="titulo-sec">Com defeito ou em manutenção</div><div class="lista">${fx.map(f => `<div class="item" onclick="editarFerramenta('${esc(f.codigo)}')"><div class="tx"><b>${esc(f.descricao)}</b><small>${esc(f.codigo)} · ${esc(f.local)}</small></div>${statusTag(f.status)}</div>`).join('')}</div>` : '');
   $$('[data-dev]', m).forEach(b => b.onclick = () => ocupado(b, async () => {
     const { data, error } = await sb.rpc('ferr_bipar', { p_ferr: b.dataset.dev, p_func: null, p_obs: 'via app (Fora agora)', p_por: nomeEu() });
@@ -458,7 +467,7 @@ async function telaEmp(m, topo) {
       <small>${dataBR(e.data)}${e.previsao ? ' → devolver ' + dataBR(e.previsao) : ''}</small></div>
       <div class="dir">${e.situacao === 'Devolvido' ? '<span class="tag ok">Devolvido</span>' : atr ? '<span class="tag ruim">Atrasado</span>' : '<span class="tag uso">Emprestado</span>'}</div></div>`;
   };
-  m.innerHTML = topo + `<button class="btn cheio larg" id="emp-novo">+ Novo empréstimo</button>
+  m.innerHTML = topo + `<button class="btn cheio larg" id="emp-novo">${ICO.mais} Novo empréstimo</button>
     <div class="titulo-sec">Em aberto (${abertos.length})</div><div class="lista">${abertos.map(card).join('') || '<div class="vazio">Nenhum empréstimo aberto.</div>'}</div>
     <div class="titulo-sec">Devolvidos recentes</div><div class="lista">${dev.map(card).join('') || '<div class="vazio">—</div>'}</div>`;
   $('#emp-novo').onclick = () => novoEmprestimo(() => telaEmp(m, topo));
@@ -512,7 +521,7 @@ function novoEmprestimo(depois) {
         await q(sb.from('emprestimos').update({ pdf_url: url }).eq('id', id));
       } catch (er) { toast('Empréstimo salvo, mas o PDF falhou: ' + traduz(er.message), true); }
       await recarregarFerr(); fecharJanela();
-      toast(erros.length ? 'Registrado, com avisos: ' + erros.join(' ') : 'Empréstimo registrado ✅', !!erros.length);
+      toast(erros.length ? 'Registrado, com avisos: ' + erros.join(' ') : 'Empréstimo registrado', !!erros.length);
       depois && depois();
     });
   });
@@ -523,10 +532,10 @@ function verEmprestimo(e, depois) {
   const aberto = e.situacao !== 'Devolvido';
   janela('Empréstimo', `
     <p><b>${esc(e.tecnico)}</b><br><span class="muted">${esc(e.id)} · ${dataBR(e.data, true)}</span></p>
-    <div class="cartao" style="box-shadow:none;border:1.5px solid var(--linha)">${esc(e.ferramentas).replace(/\n/g, '<br>')}</div>
+    <div class="cartao" style="box-shadow:none;border:1px solid var(--linha);background:var(--sup2)">${esc(e.ferramentas).replace(/\n/g, '<br>')}</div>
     <p class="muted">${e.motivo ? 'Motivo: ' + esc(e.motivo) + '<br>' : ''}Devolver até: ${e.previsao ? dataBR(e.previsao) : '-'}<br>Entregue por: ${esc(e.entregue_por || '-')}
     ${!aberto ? `<br>Devolvido em ${dataBR(e.devolvido_em, true)} · recebido por ${esc(e.recebido_por || '-')}${e.obs_devolucao ? '<br>' + esc(e.obs_devolucao) : ''}` : ''}</p>
-    <div class="linha-btns">${e.pdf_url ? `<a class="btn" href="${esc(e.pdf_url)}" target="_blank">📄 Termo</a>` : ''}${e.pdf_devolucao_url ? `<a class="btn" href="${esc(e.pdf_devolucao_url)}" target="_blank">📄 Devolução</a>` : ''}</div>
+    <div class="linha-btns">${e.pdf_url ? `<a class="btn" href="${esc(e.pdf_url)}" target="_blank">${ICO.doc} Termo assinado</a>` : ''}${e.pdf_devolucao_url ? `<a class="btn" href="${esc(e.pdf_devolucao_url)}" target="_blank">${ICO.doc} Comprovante de devolução</a>` : ''}</div>
     ${aberto ? `<div class="titulo-sec">Registrar devolução</div>
       <label class="campo"><span>Recebido por</span><input id="dv-por" value="${esc(nomeEu())}"></label>
       <label class="campo"><span>Observação (estado, faltas…)</span><input id="dv-obs"></label>
@@ -550,7 +559,7 @@ function verEmprestimo(e, depois) {
         upd.pdf_devolucao_url = await enviarPdf(blob, `emprestimos/${e.id}-devolucao.pdf`);
       } catch (er) { toast('PDF da devolução falhou: ' + traduz(er.message), true); }
       await q(sb.from('emprestimos').update(upd).eq('id', e.id));
-      await recarregarFerr(); fecharJanela(); toast('Devolução registrada ✅'); depois && depois();
+      await recarregarFerr(); fecharJanela(); toast('Devolução registrada'); depois && depois();
     });
   });
 }
@@ -560,8 +569,8 @@ let FILTRO_CAT = { t: '', st: '' };
 function telaCatalogo(m, topo) {
   const sts = ['', 'DISPONÍVEL', 'EM USO', 'FIXO', 'DEFEITO', 'MANUTENÇÃO', 'INATIVA'];
   m.innerHTML = topo + `<input class="busca" id="ct-b" placeholder="Buscar por código, nome, local, marca…" value="${esc(FILTRO_CAT.t)}">
-    <div class="abas" style="margin-top:10px">${sts.map(s => `<button data-st="${s}" class="${FILTRO_CAT.st === s ? 'ativo' : ''}">${s || 'Todas'}</button>`).join('')}</div>
-    <button class="btn larg" id="ct-novo" style="margin-bottom:12px">+ Nova ferramenta</button>
+    <div class="abas" style="margin-top:12px">${sts.map(s => `<button data-st="${s}" class="${FILTRO_CAT.st === s ? 'ativo' : ''}">${s || 'Todas'}</button>`).join('')}</div>
+    <button class="btn larg" id="ct-novo" style="margin-bottom:14px">${ICO.mais} Nova ferramenta</button>
     <div class="lista" id="ct-l"></div>`;
   const desenhar = () => {
     const t = norm(FILTRO_CAT.t);
@@ -583,7 +592,7 @@ async function editarFerramenta(cod, depois) {
   const locais = [...new Set(S.ferr.map(x => x.local).filter(Boolean))].sort();
   janela(cod ? 'Ferramenta ' + cod : 'Nova ferramenta', `
     <div style="display:flex;gap:12px;align-items:center"><div class="foto" id="ef-foto" style="width:84px;height:84px;border-radius:14px;background:var(--fundo) center/cover;${f.foto_url ? `background-image:url('${esc(f.foto_url)}')` : ''}"></div>
-    <label class="btn peq">📷 Foto<input type="file" accept="image/*" id="ef-arq" hidden></label></div>
+    <label class="btn peq">${ICO.cam} Trocar foto<input type="file" accept="image/*" id="ef-arq" hidden></label></div>
     <div class="grade2"><label class="campo"><span>Código</span><input id="ef-cod" value="${esc(f.codigo)}" style="text-transform:uppercase"></label>
     <label class="campo"><span>Situação</span><select id="ef-st" ${emUso ? 'disabled' : ''}>${['DISPONÍVEL', 'FIXO', 'DEFEITO', 'MANUTENÇÃO', 'INATIVA'].concat(emUso ? ['EM USO'] : []).map(s => `<option ${s === f.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
     ${emUso ? `<p class="resp info">Está com ${esc((funcDe(f.com_funcionario) || {}).nome || '?')} desde ${dataBR(f.desde, true)}. Para mudar a situação, registre a devolução.</p>` : ''}
@@ -611,12 +620,12 @@ async function editarFerramenta(cod, depois) {
       if (!reg.descricao) throw new Error('Preencha a descrição.');
       if (cod) await q(sb.from('ferramentas').update(reg).eq('codigo', cod));
       else await q(sb.from('ferramentas').insert(reg));
-      await recarregarFerr(); fecharJanela(); toast('Ferramenta salva ✅'); depois ? depois() : rotear();
+      await recarregarFerr(); fecharJanela(); toast('Ferramenta salva'); depois ? depois() : rotear();
     });
     if (cod) {
       const mv = await q(sb.from('ferr_movimentos').select('*').eq('ferramenta', cod).order('data', { ascending: false }).limit(8));
       const el = c.querySelector('#ef-mov');
-      if (el) el.innerHTML = mv.map(x => `${x.tipo === 'SAÍDA' ? '📤' : '📥'} ${dataBR(x.data, true)} — ${esc(x.nome || '?')}`).join('<br>') || 'Sem movimentações.';
+      if (el) el.innerHTML = mv.map(x => `${x.tipo === 'SAÍDA' ? 'Entregue a' : 'Devolvida por'} ${esc(x.nome || '?')} em ${dataBR(x.data, true)}`).join('<br>') || 'Sem movimentações.';
     }
   });
 }
@@ -672,12 +681,12 @@ TELAS.malas = async (m, r) => {
   const feitas = ativas.filter(x => U[x.numero] && tsK(U[x.numero].data).slice(0, 7) === mesK).length;
   const linha = x => {
     const u = U[x.numero], noMes = u && tsK(u.data).slice(0, 7) === mesK;
-    return `<div class="item" onclick="ir('malas/${esc(x.numero)}')"><div class="foto" style="font-size:1.1rem;font-weight:700;color:var(--verde)">${esc(x.numero)}</div>
+    return `<div class="item" onclick="ir('malas/${esc(x.numero)}')"><div class="foto" style="font-size:1rem;color:var(--tinta)">${esc(x.numero)}</div>
       <div class="tx"><b>${esc(x.tecnico)}</b><small>${u ? 'Última: ' + dataBR(u.data) : 'Nunca conferida'}${P[x.numero] ? ' · ' + P[x.numero] + ' pendência(s)' : ''}</small></div>
       <div class="dir">${!x.ativa ? '<span class="tag">Inativa</span>' : noMes ? '<span class="tag ok">Conferida</span>' : '<span class="tag alerta">Conferir</span>'}</div></div>`;
   };
   m.innerHTML = `<div class="cartao"><b>${feitas} de ${ativas.length}</b> malas conferidas em ${MESES[Number(mesK.slice(5)) - 1]}.
-      <div style="height:8px;background:var(--fundo);border-radius:9px;margin-top:8px;overflow:hidden"><div style="height:100%;width:${ativas.length ? Math.round(feitas / ativas.length * 100) : 0}%;background:var(--verde)"></div></div></div>
+      <div class="progresso"><div style="width:${ativas.length ? Math.round(feitas / ativas.length * 100) : 0}%"></div></div></div>
     <div class="lista">${ativas.map(linha).join('')}</div>
     ${inativas.length ? `<div class="titulo-sec">Inativas</div><div class="lista">${inativas.map(linha).join('')}</div>` : ''}
     <p class="muted">Para criar mala nova, trocar técnico ou desativar: Cadastros → Malas.</p>`;
@@ -695,7 +704,7 @@ async function telaMala(m, num) {
       <div class="linha-btns" style="margin-top:12px"><button class="btn cheio" id="ml-conf">Nova conferência</button></div></div>
     <div class="titulo-sec">Pendências (${pend.length})</div>
     <div class="lista">${pend.map(p => `<div class="item" style="cursor:default"><div class="tx"><b>${esc(p.item)}</b><small>${p.possui === false ? 'Faltando' : 'Trocar'}${p.observacao ? ' · ' + esc(p.observacao) : ''} · ${dataBR(p.data)}</small></div>
-      <div class="dir"><button class="btn peq" data-res="${p.id}">Resolvido</button></div></div>`).join('') || '<div class="vazio">Sem pendências. 👍</div>'}</div>
+      <div class="dir"><button class="btn peq" data-res="${p.id}">Resolvido</button></div></div>`).join('') || '<div class="vazio">Sem pendências.</div>'}</div>
     <div class="titulo-sec">Histórico</div>
     <div class="lista">${hist.map(h => `<div class="item" style="cursor:default"><div class="tx"><b>${dataBR(h.data, true)}</b><small>${h.itens} itens · ${h.faltando} faltando · ${h.trocar} trocar${h.conferido_por ? ' · ' + esc(h.conferido_por) : ''}</small></div>
       <div class="dir">${h.pdf_url ? `<a class="btn peq" href="${esc(h.pdf_url)}" target="_blank">PDF</a>` : ''}</div></div>`).join('') || '<div class="vazio">Nenhuma conferência ainda.</div>'}</div>`;
@@ -721,7 +730,7 @@ async function conferirMala(m, mala, ultima) {
           <input class="obs" data-obs placeholder="Observação" value="${esc(i.obs)}">
           <button class="btn peq perigo" data-rm>${i.remover ? 'Voltar' : 'Remover'}</button></div></div>`).join('') || '<div class="vazio">Mala sem itens. Adicione abaixo.</div>'}</div>
       <div class="cartao"><b>Adicionar item</b><div class="grade2"><label class="campo"><span>Item</span><input id="mc-ni"></label><label class="campo"><span>Marca</span><input id="mc-nm"></label></div>
-        <button class="btn larg" id="mc-add">+ Adicionar</button></div>
+        <button class="btn larg" id="mc-add">${ICO.mais} Adicionar item</button></div>
       <div class="cartao"><label class="campo"><span>Conferido por</span><input id="mc-por" value="${esc(nomeEu())}"></label>
         <label class="campo"><span>Assinatura do técnico (opcional)</span><canvas class="assin" id="mc-ass"></canvas></label>
         <div class="linha-btns"><button class="btn" id="mc-cancel">Cancelar</button><button class="btn cheio" id="mc-fim">Finalizar conferência</button></div></div>`;
@@ -755,7 +764,7 @@ async function conferirMala(m, mala, ultima) {
         const url = await enviarPdf(blob, `malas/${id}.pdf`);
         await q(sb.from('malas_conferencias').update({ pdf_url: url }).eq('conferencia', id));
       } catch (er) { toast('Conferência salva, mas o PDF falhou: ' + traduz(er.message), true); }
-      toast('Conferência da mala ' + mala.numero + ' salva ✅'); telaMala(m, mala.numero);
+      toast('Conferência da mala ' + mala.numero + ' salva'); telaMala(m, mala.numero);
     });
   };
   desenhar();
@@ -768,7 +777,7 @@ TELAS.pmoc = async (m, r) => {
   const [ult, rep, kit] = await Promise.all([q(sb.from('pmoc_ultima').select('*')), q(sb.from('pmoc_conferencias').select('equipe').gt('repor', 0).eq('entregue', 'Não')), q(sb.from('pmoc_kit').select('equipe').eq('situacao', 'Ativo'))]);
   const U = {}; ult.forEach(x => U[x.equipe] = x);
   const cont = (l, e) => l.filter(x => x.equipe === e).length;
-  m.innerHTML = `<div class="lista">${S.equipes.filter(e => e.ativa).map(e => `<div class="item" onclick="ir('pmoc/${encodeURIComponent(e.nome)}')">${'<div class="foto">' + ICONES.pmoc.replace('<svg', '<svg style="width:26px;stroke:var(--verde);fill:none;stroke-width:1.8"') + '</div>'}
+  m.innerHTML = `<div class="lista">${S.equipes.filter(e => e.ativa).map(e => `<div class="item" onclick="ir('pmoc/${encodeURIComponent(e.nome)}')"><div class="foto" style="color:var(--verde)">${ICO.pmoc}</div>
     <div class="tx"><b>${esc(e.nome)}</b><small>${U[e.nome] ? 'Última conferência: ' + dataBR(U[e.nome].data) + ' (' + haQuanto(U[e.nome].data) + ')' : 'Nunca conferida'}</small></div>
     <div class="dir">${cont(rep, e.nome) ? `<span class="tag alerta">${cont(rep, e.nome)} repor</span>` : ''} ${cont(kit, e.nome) ? `<span class="tag uso">${cont(kit, e.nome)} no kit</span>` : ''}</div></div>`).join('') || '<div class="vazio">Nenhuma equipe. Cadastre em Cadastros → Equipes PMOC.</div>'}</div>`;
 };
@@ -794,12 +803,12 @@ async function telaEquipe(m, equipe, aba) {
     const rep = await q(sb.from('pmoc_conferencias').select('*').eq('equipe', equipe).gt('repor', 0).eq('entregue', 'Não').order('data', { ascending: false }));
     m.innerHTML = topo + `<p class="muted">Itens marcados para repor nas conferências e que ainda não foram entregues ao carro.</p>
       <div class="lista">${rep.map(x => `<div class="item" style="cursor:default"><div class="tx"><b>${esc(x.item)}</b><small>${fmtNum(x.repor)} ${esc(x.unid)} · ${dataBR(x.data)}${x.codigo ? ' · cód. ' + esc(x.codigo) : ''}</small></div>
-        <div class="dir"><button class="btn peq" data-ent="${x.id}">Entregue</button></div></div>`).join('') || '<div class="vazio">Nada para repor. 👍</div>'}</div>`;
+        <div class="dir"><button class="btn peq" data-ent="${x.id}">Entregue</button></div></div>`).join('') || '<div class="vazio">Nada para repor.</div>'}</div>`;
     $$('[data-ent]', m).forEach(b => b.onclick = () => ocupado(b, async () => { await q(sb.from('pmoc_conferencias').update({ entregue: 'Sim' }).eq('id', b.dataset.ent)); toast('Marcado como entregue'); telaEquipe(m, equipe, 'repor'); }));
   } else if (aba === 'kit') {
     const kit = await q(sb.from('pmoc_kit').select('*').eq('equipe', equipe).eq('situacao', 'Ativo').order('data'));
     m.innerHTML = topo + `<p class="muted">Itens que você mandou para o carro depois da última conferência. Eles entram sozinhos na próxima conferência.</p>
-      <button class="btn larg" id="kt-add" style="margin-bottom:12px">+ Incluir item no kit</button>
+      <button class="btn larg" id="kt-add" style="margin-bottom:14px">${ICO.mais} Incluir item no kit</button>
       <div class="lista">${kit.map(k => `<div class="item" style="cursor:default"><div class="tx"><b>${esc(k.item)}</b><small>${fmtNum(k.qtd)} ${esc(k.unid)} · ${esc(k.tipo)} · ${dataBR(k.data)}</small></div>
         <div class="dir"><button class="btn peq perigo" data-kd="${esc(k.id)}">Tirar</button></div></div>`).join('') || '<div class="vazio">Kit vazio.</div>'}</div>`;
     $('#kt-add').onclick = () => escolherItem(async it => {
@@ -864,7 +873,7 @@ async function conferirPmoc(m, equipe) {
           <span class="bloco-num"><span class="mini">Recolher</span><input class="num" data-f="recolher" inputmode="decimal" value="${fmtNum(i.recolher)}"></span>
           <span class="bloco-num"><span class="mini">Repor</span><input class="num" data-f="repor" inputmode="decimal" value="${fmtNum(i.repor)}"></span>
           <button class="btn peq perigo" data-rm>${i.remover ? 'Voltar' : 'Remover'}</button></div></div>`).join('') || '<div class="vazio">Carro sem itens. Adicione abaixo.</div>'}</div>
-      <button class="btn larg" id="pc-add" style="margin-bottom:12px">+ Adicionar item</button>
+      <button class="btn larg" id="pc-add" style="margin-bottom:14px">${ICO.mais} Adicionar item</button>
       <div class="cartao"><label class="campo"><span>Conferido por</span><input id="pc-por" value="${esc(nomeEu())}"></label>
         <label class="campo"><span>Assinatura do responsável da equipe (opcional)</span><canvas class="assin" id="pc-ass"></canvas></label>
         <div class="linha-btns"><button class="btn" id="pc-cancel">Cancelar</button><button class="btn cheio" id="pc-fim">Finalizar conferência</button></div></div>`;
@@ -898,7 +907,7 @@ async function conferirPmoc(m, equipe) {
         const url = await enviarPdf(blob, `pmoc/${id}.pdf`);
         await q(sb.from('pmoc_conferencias').update({ pdf_url: url }).eq('conferencia', id));
       } catch (er) { toast('Conferência salva, mas o PDF falhou: ' + traduz(er.message), true); }
-      toast('Conferência salva ✅'); ir('pmoc/' + encodeURIComponent(equipe) + '/repor');
+      toast('Conferência salva'); ir('pmoc/' + encodeURIComponent(equipe) + '/repor');
     });
   };
   desenhar();
@@ -941,7 +950,7 @@ function editarDemanda(d) {
     const salvar = extra => q(sb.from('demandas').update(Object.assign({ descricao: c.querySelector('#ed-desc').value.trim(), prazo: c.querySelector('#ed-prazo').value || null, prioridade: c.querySelector('#ed-pri').value }, extra || {})).eq('id', d.id));
     c.querySelector('#ed-salvar').onclick = e => ocupado(e.target, async () => { await salvar(); fecharJanela(); toast('Salvo'); rotear(); });
     $$('[data-ad]', c).forEach(b => b.onclick = () => ocupado(b, async () => { c.querySelector('#ed-prazo').value = somaDiasK(hojeK(), Number(b.dataset.ad)); await salvar(); fecharJanela(); toast('Adiada'); rotear(); }));
-    const f = c.querySelector('#ed-feita'); if (f) f.onclick = e => ocupado(e.target, async () => { await salvar({ situacao: 'Feita', concluida_em: new Date().toISOString() }); fecharJanela(); toast('Concluída ✅'); rotear(); });
+    const f = c.querySelector('#ed-feita'); if (f) f.onclick = e => ocupado(e.target, async () => { await salvar({ situacao: 'Feita', concluida_em: new Date().toISOString() }); fecharJanela(); toast('Demanda concluída'); rotear(); });
     const ra = c.querySelector('#ed-reabrir'); if (ra) ra.onclick = e => ocupado(e.target, async () => { await salvar({ situacao: 'Aberta', concluida_em: null }); fecharJanela(); rotear(); });
     c.querySelector('#ed-apagar').onclick = async () => { if (await confirmar('Apagar a demanda "' + d.descricao + '"?', 'Apagar')) ocupado(null, async () => { await q(sb.from('demandas').delete().eq('id', d.id)); toast('Apagada'); rotear(); }); };
   });
@@ -993,13 +1002,13 @@ const CADS = {
 TELAS.cad = async (m, r) => {
   if (!r.a) {
     titulo('Cadastros');
-    m.innerHTML = `<div class="lista">${Object.entries(CADS).filter(([, c]) => !c.admin || (S.eu && S.eu.admin)).map(([k, c]) => `<div class="item" onclick="ir('cad/${k}')"><div class="tx"><b>${esc(c.nome)}</b></div><span>›</span></div>`).join('')}</div>
+    m.innerHTML = `<div class="lista">${Object.entries(CADS).filter(([, c]) => !c.admin || (S.eu && S.eu.admin)).map(([k, c]) => `<div class="item" onclick="ir('cad/${k}')"><div class="tx"><b>${esc(c.nome)}</b></div><svg class="i" viewBox="0 0 24 24" style="color:var(--suave)"><path d="M9 6l6 6-6 6"/></svg></div>`).join('')}</div>
       <div class="cartao"><b>Minha conta</b><p class="muted">${esc(S.user.email)}${S.eu && S.eu.admin ? ' · administrador' : ''}</p>
       <label class="campo"><span>Nova senha</span><input type="password" id="cd-senha" minlength="6" autocomplete="new-password"></label>
       <div class="linha-btns"><button class="btn" id="cd-trocar">Trocar senha</button><button class="btn perigo" onclick="sair()">Sair</button></div></div>`;
     $('#cd-trocar').onclick = e => ocupado(e.target, async () => {
       const s = $('#cd-senha').value; if (s.length < 6) throw new Error('A senha precisa de pelo menos 6 caracteres.');
-      const { error } = await sb.auth.updateUser({ password: s }); if (error) throw error; $('#cd-senha').value = ''; toast('Senha trocada ✅');
+      const { error } = await sb.auth.updateUser({ password: s }); if (error) throw error; $('#cd-senha').value = ''; toast('Senha trocada');
     });
     return;
   }
@@ -1007,7 +1016,7 @@ TELAS.cad = async (m, r) => {
   titulo(cfg.nome);
   if (cfg.especial) { await recarregarFerr(); return telaCatalogo(m, '<p class="muted">Toque numa ferramenta para editar, trocar foto, local ou situação.</p>'); }
   const lista = cfg.grande ? await carregarPecas(true) : await q(sb.from(cfg.tabela).select('*').order(cfg.ordem));
-  m.innerHTML = `<input class="busca" id="cd-b" placeholder="Buscar…"><button class="btn cheio larg" id="cd-novo" style="margin:10px 0 12px">+ Novo</button>
+  m.innerHTML = `<input class="busca" id="cd-b" placeholder="Buscar…"><button class="btn cheio larg" id="cd-novo" style="margin:12px 0 14px">${ICO.mais} Novo cadastro</button>
     <div class="lista" id="cd-l"></div>${cfg.grande ? '<p class="muted">Mostrando até 100. Use a busca.</p>' : ''}`;
   const desenhar = () => {
     const t = norm($('#cd-b').value);
@@ -1022,7 +1031,7 @@ TELAS.cad = async (m, r) => {
 function editarCadastro(cfg, reg, novo) {
   janela((novo ? 'Novo — ' : '') + cfg.nome, cfg.campos.map(([k, rot, t]) => {
     if (t === 'bool') return `<label class="chk" style="margin:10px 0;display:flex"><input type="checkbox" data-c="${k}" ${reg[k] ? 'checked' : ''}> ${esc(rot)}</label>`;
-    if (t === 'foto') return `<div style="display:flex;gap:12px;align-items:center;margin:10px 0"><div class="foto" id="cf-foto" style="width:70px;height:70px;border-radius:12px;background:var(--fundo) center/cover;${reg[k] ? `background-image:url('${esc(reg[k])}')` : ''}"></div><label class="btn peq">📷 Foto<input type="file" accept="image/*" id="cf-arq" hidden></label><input type="hidden" data-c="${k}" value="${esc(reg[k] || '')}"></div>`;
+    if (t === 'foto') return `<div style="display:flex;gap:12px;align-items:center;margin:10px 0"><div class="foto" id="cf-foto" style="width:70px;height:70px;border-radius:12px;background:var(--fundo) center/cover;${reg[k] ? `background-image:url('${esc(reg[k])}')` : ''}"></div><label class="btn peq">${ICO.cam} Trocar foto<input type="file" accept="image/*" id="cf-arq" hidden></label><input type="hidden" data-c="${k}" value="${esc(reg[k] || '')}"></div>`;
     return `<label class="campo"><span>${esc(rot)}</span><input data-c="${k}" ${t === 'num' ? 'inputmode="decimal"' : t === 'email' ? 'type="email"' : ''} value="${esc(t === 'num' ? fmtNum(reg[k]) : reg[k] == null ? '' : reg[k])}" ${!novo && k === cfg.chave && cfg.tabela === 'usuarios' ? 'readonly' : ''}></label>`;
   }).join('') + `<div class="linha-btns" style="margin-top:12px">${!novo && cfg.apagar ? '<button class="btn perigo" id="cf-apagar">Apagar</button>' : ''}<button class="btn cheio" id="cf-ok">Salvar</button></div>
     ${cfg.tabela === 'usuarios' && novo ? '<p class="muted">Depois de liberar, a pessoa abre o app, toca em "Primeiro acesso" e cria a senha com este mesmo e-mail.</p>' : ''}`, c => {
@@ -1048,7 +1057,7 @@ function editarCadastro(cfg, reg, novo) {
       if (novo) await q(sb.from(cfg.tabela).insert(o));
       else await q(sb.from(cfg.tabela).update(o).eq(cfg.chave, reg[cfg.chave]));
       if (cfg.tabela === 'pecas') { S.pecas = null; localStorage.removeItem('pecas_cache'); }
-      await carregarBase(); fecharJanela(); toast('Salvo ✅'); rotear();
+      await carregarBase(); fecharJanela(); toast('Salvo'); rotear();
     });
     const ap = c.querySelector('#cf-apagar');
     if (ap) ap.onclick = async () => {
