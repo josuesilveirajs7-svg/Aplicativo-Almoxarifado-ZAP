@@ -330,7 +330,7 @@ TELAS.inicio = async m => {
     ${avisos.length ? `<div class="titulo-sec">Atenção</div><div class="cartao">${avisos.slice(0, 12).map(a => `<div class="aviso" onclick="location.hash='${a[2]}'"><span class="pt ${a[0]}"></span><div>${a[1]}</div></div>`).join('')}</div>` : ''}
     <div class="titulo-sec">Menu</div>
     <div class="menu">
-      <button onclick="ir('ferr/bipar')">${ICONES.bipar}<span>Bipar</span></button>
+      <button onclick="ir('ferr/bipar')">${ICONES.bipar}<span>Entregar / Devolver</span></button>
       <button onclick="ir('ferr/emp')">${ICONES.emp}<span>Empréstimos</span></button>
       <button onclick="ir('ferr/fora')">${ICONES.ferr}<span>Ferramentas</span></button>
       <button onclick="ir('malas')">${ICONES.malas}<span>Malas</span></button>
@@ -347,7 +347,7 @@ TELAS.inicio = async m => {
 TELAS.ferr = async (m, r) => {
   const aba = r.a || 'bipar';
   titulo('Ferramentas');
-  const topo = abas([['bipar', 'Bipar'], ['fora', 'Fora agora'], ['emp', 'Empréstimos'], ['cat', 'Catálogo']], aba, 'ferr');
+  const topo = abas([['bipar', 'Entregar / Devolver'], ['fora', 'Fora agora'], ['emp', 'Empréstimos'], ['cat', 'Catálogo']], aba, 'ferr');
   await recarregarFerr();
   if (aba === 'bipar') return telaBipar(m, topo);
   if (aba === 'fora') return telaFora(m, topo);
@@ -375,9 +375,9 @@ function interpretarBipe(txt) {
 function telaBipar(m, topo) {
   m.innerHTML = topo + `
     <div class="cartao">
-      <p class="muted" style="margin:0 0 8px">Leia ou digite a <b>ferramenta</b> e depois o <b>funcionário</b> para entregar. Só a ferramenta = devolução.</p>
+      <p class="muted" style="margin:0 0 8px">Para <b>entregar</b>: digite o código da ferramenta e o nome de quem vai levar (ex.: PAR3 BAHIA).<br>Para <b>devolver</b>: digite só o código da ferramenta (ex.: PAR3).</p>
       <form class="bipar-box" id="bp-form"><input id="bp-txt" placeholder="Ex.: PAR3 BAHIA" autocomplete="off" autocapitalize="characters" enterkeyhint="send"><button class="btn cheio" type="submit">OK</button></form>
-      <div class="linha-btns" style="margin-top:10px"><button class="btn" id="bp-cam">📷 Ler com a câmera</button></div>
+      <div class="linha-btns" style="margin-top:10px"><button class="btn" id="bp-cam">📷 Ler etiqueta com a câmera</button></div>
       <div id="bp-resp"></div>
     </div>
     <div class="titulo-sec">Últimos registros</div>
@@ -390,7 +390,7 @@ function telaBipar(m, topo) {
   }
   async function registrar(txt) {
     const it = interpretarBipe(txt);
-    if (!it.ferrs.length) { vibrar(200); return mostrar(it.sobra.length ? `Não achei a ferramenta <b>${esc(it.sobra.join(' '))}</b>.` : 'Leia uma ferramenta.', 'erro'); }
+    if (!it.ferrs.length) { vibrar(200); return mostrar(it.sobra.length ? `Não achei a ferramenta <b>${esc(it.sobra.join(' '))}</b>.` : 'Digite o código de uma ferramenta.', 'erro'); }
     if (!it.func && it.sobra.length) { vibrar(200); return mostrar(`Não achei o funcionário <b>${esc(it.sobra.join(' '))}</b>.`, 'erro'); }
     const linhas = []; let algumOk = false;
     for (const c of it.ferrs) {
@@ -410,7 +410,7 @@ function telaBipar(m, topo) {
     if (it.func) return registrar(inp.value);
     const precisaFunc = it.ferrs.some(c => (ferrDe(c) || {}).status !== 'EM USO');
     if (!precisaFunc && !it.sobra.length) return registrar(inp.value);
-    mostrar(`${it.ferrs.map(c => esc((ferrDe(c) || {}).descricao || c) + ' (' + esc(c) + ')').join(', ')} — agora leia o <b>funcionário</b>.`, 'info');
+    mostrar(`${it.ferrs.map(c => esc((ferrDe(c) || {}).descricao || c) + ' (' + esc(c) + ')').join(', ')} está disponível. Para entregar, digite também o <b>nome do funcionário</b>.`, 'info');
   }
   $('#bp-form').onsubmit = e => {
     e.preventDefault(); if (!inp.value.trim()) return;
@@ -418,7 +418,7 @@ function telaBipar(m, topo) {
     // Leitor de código (teclado): leu só a ferramenta disponível → espera o funcionário na próxima leitura
     if (it.ferrs.length && !it.func && !it.sobra.length && it.ferrs.some(c => (ferrDe(c) || {}).status === 'DISPONÍVEL')) {
       inp.value = inp.value.trim() + ' ';
-      return mostrar(`${it.ferrs.map(c => esc((ferrDe(c) || {}).descricao || c) + ' (' + esc(c) + ')').join(', ')} — agora leia o <b>funcionário</b> para entregar.`, 'info');
+      return mostrar(`${it.ferrs.map(c => esc((ferrDe(c) || {}).descricao || c) + ' (' + esc(c) + ')').join(', ')} está disponível. Para entregar, digite também o <b>nome do funcionário</b>.`, 'info');
     }
     ocupado(null, () => registrar(inp.value));
   };
@@ -971,7 +971,7 @@ TELAS.cobre = async m => {
 const CADS = {
   ferr: { nome: 'Ferramentas', especial: true },
   func: { nome: 'Funcionários', tabela: 'funcionarios', chave: 'codigo', ordem: 'nome',
-    campos: [['codigo', 'Código (ex.: FUN030)', 'cod'], ['nome', 'Nome (como aparece no bipar)', 'up'], ['apelidos', 'Apelidos (separados por vírgula)'], ['ativo', 'Ativo', 'bool']],
+    campos: [['codigo', 'Código (ex.: FUN030)', 'cod'], ['nome', 'Nome (como é digitado na entrega)', 'up'], ['apelidos', 'Apelidos (separados por vírgula)'], ['ativo', 'Ativo', 'bool']],
     linha: r => [r.nome, r.codigo + (r.apelidos ? ' · ' + r.apelidos : ''), r.ativo ? '' : '<span class="tag">Inativo</span>'],
     novoCod: l => 'FUN' + String(Math.max(0, ...l.map(x => Number(String(x.codigo).replace(/\D/g, '')) || 0)) + 1).padStart(3, '0') },
   malas: { nome: 'Malas', tabela: 'malas', chave: 'numero', ordem: 'numero',
