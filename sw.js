@@ -1,5 +1,5 @@
 /* ZAP Almoxarifado: guarda o app no celular. A página vem da internet quando há sinal (atualiza sozinha); sem sinal, abre a última versão. */
-const VERSAO = 'zap-almox-v3';
+const VERSAO = 'zap-almox-v4';
 const ARQUIVOS = ['./', 'index.html', 'app.js', 'logo.svg', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

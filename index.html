@@ -203,6 +203,50 @@ table.tab{width:100%;border-collapse:collapse;font-size:.9rem}
 table.tab td,table.tab th{padding:11px 16px;border-bottom:1px solid var(--linha);text-align:left}
 table.tab tr:last-child td{border-bottom:0}
 table.tab th{color:var(--suave);font-weight:700;font-size:.76rem;background:var(--sup2)}
+/* ===== Computador: menu lateral e tela inteira ===== */
+.so-pc{display:none!important}
+@media (min-width:1024px){
+  .so-pc{display:flex!important}
+  .nav{top:0;right:auto;width:248px;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:2px;padding:20px 14px;background:var(--mata);border-top:0;border-right:1px solid rgba(255,255,255,.06);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .nav .nav-logo{background:#fff;border-radius:14px;padding:10px 14px;margin:0 4px 22px;justify-content:center}
+  .nav .nav-logo img{height:46px}
+  .nav button{flex:0 0 auto;max-width:none;flex-direction:row;gap:12px;padding:12px 14px;font-size:.92rem;color:#B9D3C3;justify-content:flex-start}
+  .nav button:hover{background:rgba(255,255,255,.06);color:#fff}
+  .nav button.ativo{background:rgba(255,255,255,.1);color:#fff}
+  .nav .nav-sep{height:1px;background:rgba(255,255,255,.1);margin:12px 8px}
+  .nav .nav-rodape{margin-top:auto;color:#7FA08C;font-size:.72rem;padding:0 10px;font-weight:600}
+  .topo{margin-left:248px;padding:14px 36px;background:var(--fundo);color:var(--tinta);border-bottom:1px solid var(--linha)}
+  .topo .marca{display:none}
+  .topo h1{font-size:1.35rem;font-weight:800}
+  .topo .voltar,.topo .ic{background:var(--sup);color:var(--tinta);border:1px solid var(--linha)}
+  main{margin-left:248px;max-width:none;padding:28px 36px 48px}
+  .hero{margin:0 0 26px;padding:28px 32px 30px;border-radius:26px}
+  .hero h2{font-size:2rem}
+  .numeros{grid-template-columns:repeat(3,minmax(0,240px));gap:14px}
+  .numeros button{padding:16px 18px}
+  .numeros b{font-size:2.4rem}
+  .inicio-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:start}
+  .inicio-cols .titulo-sec{margin-top:0}
+  .atalhos{grid-template-columns:repeat(3,1fr);gap:14px}
+  .duas-col{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:28px;align-items:start}
+  .duas-col .titulo-sec{margin-top:0}
+  .abas{display:inline-flex;max-width:100%}
+  .abas button{flex:0 0 auto;padding:9px 18px}
+  .lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:0}
+  .lista>*{box-shadow:0 0 0 .5px var(--linha)}
+  .lista .item,.lista .conf-item{border-bottom:0}
+  .lista>.grupo-tit,.lista>.vazio,.lista>table,.lista>.carregando{grid-column:1/-1}
+  .lista>.conf-item{grid-column:auto}
+  .item:hover{background:var(--sup2)}
+  main>.btn.larg,#ct-novo,#cd-novo,#emp-novo{width:auto;min-width:260px}
+  input.busca{max-width:560px}
+  .cartao{max-width:none}
+  #janela .caixa{max-width:760px;padding:18px 26px 26px}
+  #janela .caixa::before{display:none}
+  #toast{bottom:28px;left:calc(50% + 124px)}
+  .rodape{text-align:left}
+}
+@media (min-width:1500px){ main{padding:32px 56px 56px} .topo{padding:14px 56px} }
 </style>
 </head>
 <body>
@@ -227,11 +271,17 @@ table.tab th{color:var(--suave);font-weight:700;font-size:.76rem;background:var(
 </header>
 <main id="main" class="oculto"></main>
 <nav class="nav oculto" id="nav">
+  <div class="nav-logo so-pc"><img src="logo.svg" alt="ZAP Especialista em Climatização"></div>
   <button data-nav="inicio" onclick="ir('')"><svg class="i" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Início</button>
   <button data-nav="ferr" onclick="ir('ferr/bipar')"><svg class="i" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>Ferramentas</button>
   <button data-nav="malas" onclick="ir('malas')"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 12.5h18"/></svg>Malas</button>
   <button data-nav="pmoc" onclick="ir('pmoc')"><svg class="i" viewBox="0 0 24 24"><path d="M3 16V8h11v8M14 11h4l3 3v2h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>PMOC</button>
   <button data-nav="dem" onclick="ir('dem')"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12l2 2 4-4"/></svg>Demandas</button>
+  <div class="nav-sep so-pc"></div>
+  <button class="so-pc" data-nav="cobre" onclick="ir('cobre')"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>Cobre</button>
+  <button class="so-pc" data-nav="cad" onclick="ir('cad')"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Cadastros</button>
+  <button class="so-pc" onclick="sair()"><svg class="i" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>Sair</button>
+  <div class="nav-rodape so-pc">Desenvolvido por Josué Silveira</div>
 </nav>
 
 <div id="janela" class="oculto"><div class="caixa" id="janela-caixa"></div></div>

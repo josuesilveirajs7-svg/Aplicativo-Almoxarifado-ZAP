@@ -339,8 +339,8 @@ TELAS.inicio = async m => {
         <button class="${demAtr.length ? 'alerta' : ''}" onclick="ir('dem')"><b>${dem.length}</b><span>demandas abertas</span></button>
       </div>
     </section>
-    ${avisos.length ? `<div class="titulo-sec">Precisa de atenção <small>${avisos.length}</small></div><div class="cartao">${avisos.slice(0, 10).map(a => `<div class="aviso" onclick="location.hash='${a[2]}'"><span class="pt ${a[0]}"></span><div>${a[1]}</div></div>`).join('')}</div>` : ''}
-    <div class="titulo-sec">Atalhos</div>
+    <div class="inicio-cols"><div>${avisos.length ? `<div class="titulo-sec">Precisa de atenção <small>${avisos.length}</small></div><div class="cartao">${avisos.slice(0, 10).map(a => `<div class="aviso" onclick="location.hash='${a[2]}'"><span class="pt ${a[0]}"></span><div>${a[1]}</div></div>`).join('')}</div>` : '<div class="titulo-sec">Tudo em dia</div><div class="cartao muted">Nenhum atraso ou pendência agora.</div>'}</div>
+    <div><div class="titulo-sec">Atalhos</div>
     <div class="atalhos">
       <button onclick="ir('ferr/bipar')"><span class="chip">${ICO.troca}</span><span><b>Entregar / Devolver</b><small>${fora.length} fora agora</small></span></button>
       <button onclick="ir('ferr/emp')"><span class="chip">${ICO.emp}</span><span><b>Empréstimos</b><small>${emp.length} abertos</small></span></button>
@@ -348,7 +348,7 @@ TELAS.inicio = async m => {
       <button onclick="ir('pmoc')"><span class="chip">${ICO.pmoc}</span><span><b>PMOC</b><small>${rep.length} para repor</small></span></button>
       <button onclick="ir('cobre')"><span class="chip">${ICO.cobre}</span><span><b>Cobre</b><small>kg em metros</small></span></button>
       <button onclick="ir('cad')"><span class="chip">${ICO.cad}</span><span><b>Cadastros</b><small>ferramentas, pessoas, peças</small></span></button>
-    </div>
+    </div></div></div>
     <p class="rodape">ZAP Almoxarifado · Desenvolvido por Josué Silveira</p>`;
 };
 
@@ -382,15 +382,15 @@ function interpretarBipe(txt) {
 }
 
 function telaBipar(m, topo) {
-  m.innerHTML = topo + `
+  m.innerHTML = topo + `<div class="duas-col"><div>
     <div class="cartao">
       <p class="dica">Para <b>entregar</b>: digite o código da ferramenta e o nome de quem vai levar (ex.: PAR3 BAHIA).<br>Para <b>devolver</b>: digite só o código da ferramenta (ex.: PAR3).</p>
       <form class="bipar-box" id="bp-form"><input id="bp-txt" placeholder="Ex.: PAR3 BAHIA" autocomplete="off" autocapitalize="characters" enterkeyhint="send"><button class="btn cheio" type="submit">OK</button></form>
       <div class="linha-btns" style="margin-top:10px"><button class="btn" id="bp-cam">${ICO.cam} Ler etiqueta com a câmera</button></div>
       <div id="bp-resp"></div>
-    </div>
+    </div></div><div>
     <div class="titulo-sec">Últimas entregas e devoluções</div>
-    <div class="lista" id="bp-hist"><div class="carregando">…</div></div>`;
+    <div class="lista" id="bp-hist" style="grid-template-columns:1fr"><div class="carregando">…</div></div></div></div>`;
   const inp = $('#bp-txt'), resp = $('#bp-resp');
   const mostrar = (html, tipo) => resp.innerHTML = respHtml(tipo, html);
   async function hist() {
