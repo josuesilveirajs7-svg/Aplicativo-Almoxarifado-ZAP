@@ -1083,6 +1083,8 @@ function editarCadastro(cfg, reg, novo) {
 const SIT_CTRL = ['No almoxarifado', 'Com técnico', 'No cliente', 'Em manutenção', 'Defeito', 'Perdido', 'Inativo'];
 const tagCtrl = s => `<span class="tag ${{ 'No almoxarifado': 'ok', 'Com técnico': 'uso', 'No cliente': 'fixo', 'Em manutenção': 'alerta', 'Defeito': 'ruim', 'Perdido': 'ruim', 'Inativo': '' }[s] || ''}">${esc(s)}</span>`;
 const CTRL = { lista: [], tipos: [], busca: '', tipo: '', sit: '' };
+const nomeCtrl = c => `${c.tipo} nº ${c.numero}`;
+const modelosCtrl = () => [...new Set(CTRL.lista.map(c => c.modelo).filter(Boolean))].sort();
 const normNum = v => String(v || '').trim().replace(/^0+(?=\d)/, '').toUpperCase();
 /* Guarda número com 2 dígitos (01, 02…), igual às etiquetas */
 const numCtrl = v => { const n = normNum(v); return /^\d$/.test(n) ? '0' + n : n; };
@@ -1095,9 +1097,14 @@ TELAS.ctrl = async m => {
   ]);
   CTRL.tipos = tipos; CTRL.lista = lista;
   const ativos = tipos.filter(t => t.ativo);
-  const resumo = ativos.map(t => {
-    const l = lista.filter(c => c.tipo === t.nome && c.situacao !== 'Inativo');
-    return { t: t.nome, total: l.length, almox: l.filter(c => c.situacao === 'No almoxarifado').length, fora: l.filter(c => ['Com técnico', 'No cliente'].includes(c.situacao)).length };
+  const resumo = [];
+  ativos.forEach(t => {
+    const doTipo = lista.filter(c => c.tipo === t.nome && c.situacao !== 'Inativo');
+    const mods = [...new Set(doTipo.map(c => c.modelo || ''))].sort();
+    (mods.length ? mods : ['']).forEach(md => {
+      const l = doTipo.filter(c => (c.modelo || '') === md);
+      resumo.push({ t: t.nome + (md ? ' · ' + md : ''), total: l.length, almox: l.filter(c => c.situacao === 'No almoxarifado').length, fora: l.filter(c => ['Com técnico', 'No cliente'].includes(c.situacao)).length });
+    });
   });
   m.innerHTML = `
     <div class="duas-col"><div>
@@ -1122,7 +1129,7 @@ TELAS.ctrl = async m => {
       .sort((a, b) => a.tipo.localeCompare(b.tipo) || (Number(a.numero) - Number(b.numero)) || a.numero.localeCompare(b.numero));
     $('#ct-qtd').textContent = l.length;
     $('#ct-l').innerHTML = l.slice(0, 400).map(c => `<div class="item" data-id="${c.id}"><div class="foto" style="color:var(--tinta)">${esc(c.numero)}</div>
-      <div class="tx"><b>${esc(c.tipo)} nº ${esc(c.numero)}</b><small>${esc(c.onde || '-')} · desde ${dataBR(c.desde)}</small></div>${tagCtrl(c.situacao)}</div>`).join('') || '<div class="vazio">Nenhum controle cadastrado com esse filtro.</div>';
+      <div class="tx"><b>${esc(nomeCtrl(c))}</b><small>${c.modelo ? esc(c.modelo) + ' · ' : ''}${esc(c.onde || '-')} · desde ${dataBR(c.desde)}</small></div>${tagCtrl(c.situacao)}</div>`).join('') || '<div class="vazio">Nenhum controle cadastrado com esse filtro.</div>';
     $$('#ct-l [data-id]').forEach(el => el.onclick = () => moverControle(lista.find(c => String(c.id) === el.dataset.id)));
   };
   const buscar = () => {
@@ -1132,7 +1139,7 @@ TELAS.ctrl = async m => {
     const achados = lista.filter(c => normNum(c.numero) === n);
     if (!achados.length) { r.innerHTML = respHtml('erro', `Nenhum controle com o número <b>${esc(n)}</b>. Confira o número ou cadastre em "Novo controle".`); return; }
     r.innerHTML = achados.map(c => `<div class="cartao" style="box-shadow:none;border:1px solid var(--linha);background:var(--sup2);margin:12px 0 0">
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><b style="font-size:1.05rem">${esc(c.tipo)} nº ${esc(c.numero)}</b>
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><b style="font-size:1.05rem">${esc(nomeCtrl(c))}</b>${c.modelo ? `<div class="muted">Modelo ${esc(c.modelo)}</div>` : ''}
       <div style="font-size:1.25rem;font-weight:800;margin-top:6px;letter-spacing:-.01em">${esc(c.onde || '-')}</div>
       <div class="muted">desde ${dataBR(c.desde, true)}${c.observacao ? ' · ' + esc(c.observacao) : ''}</div></div>${tagCtrl(c.situacao)}</div>
       <div class="linha-btns" style="margin-top:12px"><button class="btn cheio" data-mv="${c.id}">Mudar local</button></div></div>`).join('');
@@ -1162,10 +1169,12 @@ function novoControle(lote) {
     <label class="campo"><span>Tipo</span><select id="nc-tipo">${tipos.map(t => `<option>${esc(t.nome)}</option>`).join('')}</select></label>
     ${lote ? `<div class="grade2"><label class="campo"><span>Do número</span><input id="nc-de" inputmode="numeric" placeholder="1"></label><label class="campo"><span>Até o número</span><input id="nc-ate" inputmode="numeric" placeholder="50"></label></div>`
       : `<label class="campo"><span>Número do controle</span><input id="nc-num" inputmode="numeric" placeholder="Ex.: 25"></label>`}
+    <label class="campo"><span>Modelo (ex.: One Key, K-1028E)</span><input id="nc-mod" list="nc-mods"><datalist id="nc-mods">${modelosCtrl().map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
     <label class="campo"><span>Onde está agora</span><input id="nc-onde" list="nc-lugares" value="ALMOX"><datalist id="nc-lugares">${sugestoesOnde().map(l => `<option value="${esc(l)}">`).join('')}</datalist></label>
     <label class="campo"><span>Situação</span><select id="nc-sit">${SIT_CTRL.filter(s => s !== 'Inativo').map(s => `<option>${s}</option>`).join('')}</select></label>
     <button class="btn cheio larg" id="nc-ok">${lote ? 'Cadastrar controles' : 'Cadastrar controle'}</button>`, c => {
     c.querySelector('#nc-ok').onclick = e => ocupado(e.target, async () => {
+      const modelo = c.querySelector('#nc-mod').value.trim();
       const tipo = c.querySelector('#nc-tipo').value, onde = c.querySelector('#nc-onde').value.trim() || 'ALMOX', situacao = c.querySelector('#nc-sit').value;
       let nums = [];
       if (lote) {
@@ -1182,7 +1191,7 @@ function novoControle(lote) {
       const agora = new Date().toISOString();
       const criados = [];
       for (let i = 0; i < novos.length; i += 500) {
-        const d = await q(sb.from('controles').insert(novos.slice(i, i + 500).map(n => ({ tipo, numero: n, onde, situacao, desde: agora }))).select('id'));
+        const d = await q(sb.from('controles').insert(novos.slice(i, i + 500).map(n => ({ tipo, numero: n, modelo, onde, situacao, desde: agora }))).select('id'));
         criados.push(...d);
       }
       await q(sb.from('controles_movimentos').insert(criados.map(x => ({ controle_id: x.id, situacao, onde, observacao: 'Cadastro', por: nomeEu() }))));
@@ -1195,21 +1204,22 @@ function novoControle(lote) {
 
 async function moverControle(ct) {
   if (!ct) return;
-  janela(`${ct.tipo} nº ${ct.numero}`, `
+  janela(nomeCtrl(ct) + (ct.modelo ? ' · ' + ct.modelo : ''), `
     <p style="margin:0 0 4px">Agora: <b>${esc(ct.onde || '-')}</b> ${tagCtrl(ct.situacao)}</p>
     <p class="muted" style="margin:0">desde ${dataBR(ct.desde, true)}</p>
     <label class="campo"><span>Nova situação</span><select id="mv-sit">${SIT_CTRL.map(s => `<option ${s === ct.situacao ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
     <label class="campo"><span>Onde vai ficar (técnico, cliente, evento, ALMOX…)</span><input id="mv-onde" list="mv-lugares" value="${esc(ct.onde || '')}"><datalist id="mv-lugares">${sugestoesOnde().map(l => `<option value="${esc(l)}">`).join('')}</datalist></label>
     <label class="campo"><span>Observação (opcional)</span><input id="mv-obs" value="${esc(ct.observacao || '')}"></label>
     <div class="linha-btns"><button class="btn" id="mv-almox">Voltou para o almoxarifado</button><button class="btn cheio" id="mv-ok">Salvar</button></div>
-    <details style="margin-top:14px"><summary class="muted" style="cursor:pointer">Corrigir tipo ou número</summary>
+    <details style="margin-top:14px"><summary class="muted" style="cursor:pointer">Corrigir tipo, número ou modelo</summary>
+      <label class="campo"><span>Modelo</span><input id="mv-mod" list="mv-mods" value="${esc(ct.modelo || '')}"><datalist id="mv-mods">${modelosCtrl().map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
       <div class="grade2"><label class="campo"><span>Tipo</span><select id="mv-tipo">${CTRL.tipos.map(t => `<option ${t.nome === ct.tipo ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label>
       <label class="campo"><span>Número</span><input id="mv-num" value="${esc(ct.numero)}"></label></div></details>
     <div class="titulo-sec">Histórico</div><div id="mv-hist" class="muted">Carregando…</div>`, async c => {
     const salvar = async (situacao, onde, obs) => {
       const tipo = c.querySelector('#mv-tipo').value, numero = numCtrl(c.querySelector('#mv-num').value) || ct.numero;
       const mudouLugar = situacao !== ct.situacao || onde !== (ct.onde || '');
-      const upd = { situacao, onde, observacao: obs, tipo, numero };
+      const upd = { situacao, onde, observacao: obs, tipo, numero, modelo: c.querySelector('#mv-mod').value.trim() };
       if (mudouLugar) upd.desde = new Date().toISOString();
       await q(sb.from('controles').update(upd).eq('id', ct.id));
       if (mudouLugar) await q(sb.from('controles_movimentos').insert({ controle_id: ct.id, situacao, onde, observacao: obs, por: nomeEu() }));
