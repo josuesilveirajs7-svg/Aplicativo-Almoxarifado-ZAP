@@ -298,6 +298,7 @@ const ICO = {
   pmoc: SVG('<path d="M3 16V8h11v8M14 11h4l3 3v2h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>'),
   dem: SVG('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12l2 2 4-4"/>'),
   cobre: SVG('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>'),
+  ctrl: SVG('<rect x="7" y="2.5" width="10" height="19" rx="3"/><path d="M10 7h4M10 11h1M13 11h1M10 14h1M13 14h1"/>'),
   cad: SVG('<path d="M4 7h16M4 12h16M4 17h10"/>'), sair: SVG('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>')
 };
 const ICONES = ICO;
@@ -346,6 +347,7 @@ TELAS.inicio = async m => {
       <button onclick="ir('ferr/emp')"><span class="chip">${ICO.emp}</span><span><b>Empréstimos</b><small>${emp.length} abertos</small></span></button>
       <button onclick="ir('malas')"><span class="chip">${ICO.malas}</span><span><b>Malas</b><small>${faltaMala.length} a conferir · ${mp.length} pendências</small></span></button>
       <button onclick="ir('pmoc')"><span class="chip">${ICO.pmoc}</span><span><b>PMOC</b><small>${rep.length} para repor</small></span></button>
+      <button onclick="ir('ctrl')"><span class="chip">${ICO.ctrl}</span><span><b>Controles</b><small>onde está cada controle</small></span></button>
       <button onclick="ir('cobre')"><span class="chip">${ICO.cobre}</span><span><b>Cobre</b><small>kg em metros</small></span></button>
       <button onclick="ir('cad')"><span class="chip">${ICO.cad}</span><span><b>Cadastros</b><small>ferramentas, pessoas, peças</small></span></button>
     </div></div></div>
@@ -1076,6 +1078,153 @@ function editarCadastro(cfg, reg, novo) {
   });
 }
 
+
+/* ================= CONTROLES DE AR-CONDICIONADO ================= */
+const SIT_CTRL = ['No almoxarifado', 'Com técnico', 'No cliente', 'Em manutenção', 'Defeito', 'Perdido', 'Inativo'];
+const tagCtrl = s => `<span class="tag ${{ 'No almoxarifado': 'ok', 'Com técnico': 'uso', 'No cliente': 'fixo', 'Em manutenção': 'alerta', 'Defeito': 'ruim', 'Perdido': 'ruim', 'Inativo': '' }[s] || ''}">${esc(s)}</span>`;
+const CTRL = { lista: [], tipos: [], busca: '', tipo: '', sit: '' };
+const normNum = v => String(v || '').trim().replace(/^0+(?=\d)/, '').toUpperCase();
+
+TELAS.ctrl = async m => {
+  titulo('Controles');
+  const [tipos, lista] = await Promise.all([
+    q(sb.from('controles_tipos').select('*').order('ordem')),
+    todos('controles', '*', p => p.order('tipo').order('numero'))
+  ]);
+  CTRL.tipos = tipos; CTRL.lista = lista;
+  const ativos = tipos.filter(t => t.ativo);
+  const resumo = ativos.map(t => {
+    const l = lista.filter(c => c.tipo === t.nome && c.situacao !== 'Inativo');
+    return { t: t.nome, total: l.length, almox: l.filter(c => c.situacao === 'No almoxarifado').length, fora: l.filter(c => ['Com técnico', 'No cliente'].includes(c.situacao)).length };
+  });
+  m.innerHTML = `
+    <div class="duas-col"><div>
+      <div class="cartao">
+        <label class="campo" style="margin-top:0"><span>Número do controle</span>
+          <div class="bipar-box"><input id="ct-num" inputmode="numeric" placeholder="Ex.: 25" autocomplete="off" value="${esc(CTRL.busca)}"><button class="btn cheio" id="ct-ir">Buscar</button></div></label>
+        <div id="ct-res"></div>
+      </div>
+      <div class="linha-btns" style="margin-bottom:14px"><button class="btn" id="ct-novo">${ICO.mais} Novo controle</button><button class="btn" id="ct-lote">${ICO.mais} Cadastrar vários</button></div>
+      <div class="titulo-sec">Resumo por tipo</div>
+      <div class="lista" style="grid-template-columns:1fr"><table class="tab"><tr><th>Tipo</th><th style="text-align:right">Total</th><th style="text-align:right">No almox.</th><th style="text-align:right">Fora</th></tr>
+        ${resumo.map(r => `<tr><td>${esc(r.t)}</td><td style="text-align:right"><b>${r.total}</b></td><td style="text-align:right">${r.almox}</td><td style="text-align:right">${r.fora}</td></tr>`).join('')}</table></div>
+    </div><div>
+      <div class="titulo-sec">Todos os controles <small id="ct-qtd"></small></div>
+      <div class="abas">${[''].concat(ativos.map(t => t.nome)).map(t => `<button data-tp="${esc(t)}" class="${CTRL.tipo === t ? 'ativo' : ''}">${esc(t || 'Todos')}</button>`).join('')}</div>
+      <label class="campo" style="margin-top:0"><select id="ct-sit"><option value="">Qualquer situação</option>${SIT_CTRL.map(s => `<option ${CTRL.sit === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+      <div class="lista" id="ct-l"></div>
+    </div></div>`;
+
+  const desenharLista = () => {
+    const l = lista.filter(c => (!CTRL.tipo || c.tipo === CTRL.tipo) && (!CTRL.sit || c.situacao === CTRL.sit))
+      .sort((a, b) => a.tipo.localeCompare(b.tipo) || (Number(a.numero) - Number(b.numero)) || a.numero.localeCompare(b.numero));
+    $('#ct-qtd').textContent = l.length;
+    $('#ct-l').innerHTML = l.slice(0, 400).map(c => `<div class="item" data-id="${c.id}"><div class="foto" style="color:var(--tinta)">${esc(c.numero)}</div>
+      <div class="tx"><b>${esc(c.tipo)} nº ${esc(c.numero)}</b><small>${esc(c.onde || '-')} · desde ${dataBR(c.desde)}</small></div>${tagCtrl(c.situacao)}</div>`).join('') || '<div class="vazio">Nenhum controle cadastrado com esse filtro.</div>';
+    $$('#ct-l [data-id]').forEach(el => el.onclick = () => moverControle(lista.find(c => String(c.id) === el.dataset.id)));
+  };
+  const buscar = () => {
+    const n = normNum($('#ct-num').value); CTRL.busca = $('#ct-num').value;
+    const r = $('#ct-res');
+    if (!n) { r.innerHTML = ''; return; }
+    const achados = lista.filter(c => normNum(c.numero) === n);
+    if (!achados.length) { r.innerHTML = respHtml('erro', `Nenhum controle com o número <b>${esc(n)}</b>. Confira o número ou cadastre em "Novo controle".`); return; }
+    r.innerHTML = achados.map(c => `<div class="cartao" style="box-shadow:none;border:1px solid var(--linha);background:var(--sup2);margin:12px 0 0">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><b style="font-size:1.05rem">${esc(c.tipo)} nº ${esc(c.numero)}</b>
+      <div style="font-size:1.25rem;font-weight:800;margin-top:6px;letter-spacing:-.01em">${esc(c.onde || '-')}</div>
+      <div class="muted">desde ${dataBR(c.desde, true)}${c.observacao ? ' · ' + esc(c.observacao) : ''}</div></div>${tagCtrl(c.situacao)}</div>
+      <div class="linha-btns" style="margin-top:12px"><button class="btn cheio" data-mv="${c.id}">Mudar local</button></div></div>`).join('');
+    $$('[data-mv]', r).forEach(b => b.onclick = () => moverControle(lista.find(c => String(c.id) === b.dataset.mv)));
+  };
+  $('#ct-ir').onclick = buscar;
+  $('#ct-num').onkeydown = e => { if (e.key === 'Enter') buscar(); };
+  $('#ct-num').oninput = () => { if (!$('#ct-num').value.trim()) $('#ct-res').innerHTML = ''; };
+  $$('[data-tp]', m).forEach(b => b.onclick = () => { CTRL.tipo = b.dataset.tp; $$('[data-tp]', m).forEach(x => x.classList.toggle('ativo', x === b)); desenharLista(); });
+  $('#ct-sit').onchange = e => { CTRL.sit = e.target.value; desenharLista(); };
+  $('#ct-novo').onclick = () => novoControle(false);
+  $('#ct-lote').onclick = () => novoControle(true);
+  desenharLista(); if (CTRL.busca) buscar();
+};
+
+/* Lugares já usados, para sugerir ao digitar */
+function sugestoesOnde() {
+  const s = new Set(['ALMOX']);
+  CTRL.lista.forEach(c => c.onde && s.add(c.onde));
+  S.func.filter(f => f.ativo).forEach(f => s.add(f.nome));
+  return [...s].sort();
+}
+
+function novoControle(lote) {
+  const tipos = CTRL.tipos.filter(t => t.ativo);
+  janela(lote ? 'Cadastrar vários controles' : 'Novo controle', `
+    <label class="campo"><span>Tipo</span><select id="nc-tipo">${tipos.map(t => `<option>${esc(t.nome)}</option>`).join('')}</select></label>
+    ${lote ? `<div class="grade2"><label class="campo"><span>Do número</span><input id="nc-de" inputmode="numeric" placeholder="1"></label><label class="campo"><span>Até o número</span><input id="nc-ate" inputmode="numeric" placeholder="50"></label></div>`
+      : `<label class="campo"><span>Número do controle</span><input id="nc-num" inputmode="numeric" placeholder="Ex.: 25"></label>`}
+    <label class="campo"><span>Onde está agora</span><input id="nc-onde" list="nc-lugares" value="ALMOX"><datalist id="nc-lugares">${sugestoesOnde().map(l => `<option value="${esc(l)}">`).join('')}</datalist></label>
+    <label class="campo"><span>Situação</span><select id="nc-sit">${SIT_CTRL.filter(s => s !== 'Inativo').map(s => `<option>${s}</option>`).join('')}</select></label>
+    <button class="btn cheio larg" id="nc-ok">${lote ? 'Cadastrar controles' : 'Cadastrar controle'}</button>`, c => {
+    c.querySelector('#nc-ok').onclick = e => ocupado(e.target, async () => {
+      const tipo = c.querySelector('#nc-tipo').value, onde = c.querySelector('#nc-onde').value.trim() || 'ALMOX', situacao = c.querySelector('#nc-sit').value;
+      let nums = [];
+      if (lote) {
+        const de = parseInt(c.querySelector('#nc-de').value, 10), ate = parseInt(c.querySelector('#nc-ate').value, 10);
+        if (!(de > 0) || !(ate >= de)) throw new Error('Preencha "do número" e "até o número" (o segundo maior ou igual ao primeiro).');
+        if (ate - de > 999) throw new Error('No máximo 1.000 controles por vez.');
+        for (let i = de; i <= ate; i++) nums.push(String(i));
+      } else {
+        const n = normNum(c.querySelector('#nc-num').value); if (!n) throw new Error('Preencha o número do controle.'); nums = [n];
+      }
+      const ja = new Set(CTRL.lista.filter(x => x.tipo === tipo).map(x => normNum(x.numero)));
+      const novos = nums.filter(n => !ja.has(n));
+      if (!novos.length) throw new Error(nums.length === 1 ? `O ${tipo} nº ${nums[0]} já está cadastrado.` : 'Todos esses números já estão cadastrados.');
+      const agora = new Date().toISOString();
+      const criados = [];
+      for (let i = 0; i < novos.length; i += 500) {
+        const d = await q(sb.from('controles').insert(novos.slice(i, i + 500).map(n => ({ tipo, numero: n, onde, situacao, desde: agora }))).select('id'));
+        criados.push(...d);
+      }
+      await q(sb.from('controles_movimentos').insert(criados.map(x => ({ controle_id: x.id, situacao, onde, observacao: 'Cadastro', por: nomeEu() }))));
+      fecharJanela();
+      toast(novos.length === 1 ? 'Controle cadastrado' : `${novos.length} controles cadastrados${nums.length > novos.length ? ` (${nums.length - novos.length} já existiam)` : ''}`);
+      rotear();
+    });
+  });
+}
+
+async function moverControle(ct) {
+  if (!ct) return;
+  janela(`${ct.tipo} nº ${ct.numero}`, `
+    <p style="margin:0 0 4px">Agora: <b>${esc(ct.onde || '-')}</b> ${tagCtrl(ct.situacao)}</p>
+    <p class="muted" style="margin:0">desde ${dataBR(ct.desde, true)}</p>
+    <label class="campo"><span>Nova situação</span><select id="mv-sit">${SIT_CTRL.map(s => `<option ${s === ct.situacao ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+    <label class="campo"><span>Onde vai ficar (técnico, cliente, evento, ALMOX…)</span><input id="mv-onde" list="mv-lugares" value="${esc(ct.onde || '')}"><datalist id="mv-lugares">${sugestoesOnde().map(l => `<option value="${esc(l)}">`).join('')}</datalist></label>
+    <label class="campo"><span>Observação (opcional)</span><input id="mv-obs" value="${esc(ct.observacao || '')}"></label>
+    <div class="linha-btns"><button class="btn" id="mv-almox">Voltou para o almoxarifado</button><button class="btn cheio" id="mv-ok">Salvar</button></div>
+    <details style="margin-top:14px"><summary class="muted" style="cursor:pointer">Corrigir tipo ou número</summary>
+      <div class="grade2"><label class="campo"><span>Tipo</span><select id="mv-tipo">${CTRL.tipos.map(t => `<option ${t.nome === ct.tipo ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label>
+      <label class="campo"><span>Número</span><input id="mv-num" value="${esc(ct.numero)}"></label></div></details>
+    <div class="titulo-sec">Histórico</div><div id="mv-hist" class="muted">Carregando…</div>`, async c => {
+    const salvar = async (situacao, onde, obs) => {
+      const tipo = c.querySelector('#mv-tipo').value, numero = normNum(c.querySelector('#mv-num').value) || ct.numero;
+      const mudouLugar = situacao !== ct.situacao || onde !== (ct.onde || '');
+      const upd = { situacao, onde, observacao: obs, tipo, numero };
+      if (mudouLugar) upd.desde = new Date().toISOString();
+      await q(sb.from('controles').update(upd).eq('id', ct.id));
+      if (mudouLugar) await q(sb.from('controles_movimentos').insert({ controle_id: ct.id, situacao, onde, observacao: obs, por: nomeEu() }));
+      fecharJanela(); toast(mudouLugar ? `Controle nº ${numero}: ${onde || situacao}` : 'Salvo'); rotear();
+    };
+    c.querySelector('#mv-ok').onclick = e => ocupado(e.target, () => salvar(c.querySelector('#mv-sit').value, c.querySelector('#mv-onde').value.trim(), c.querySelector('#mv-obs').value.trim()));
+    c.querySelector('#mv-almox').onclick = e => ocupado(e.target, () => salvar('No almoxarifado', 'ALMOX', c.querySelector('#mv-obs').value.trim()));
+    c.querySelector('#mv-sit').onchange = ev => { if (ev.target.value === 'No almoxarifado' && !c.querySelector('#mv-onde').value.trim()) c.querySelector('#mv-onde').value = 'ALMOX'; };
+    const h = await q(sb.from('controles_movimentos').select('*').eq('controle_id', ct.id).order('data', { ascending: false }).limit(15));
+    const el = c.querySelector('#mv-hist');
+    if (el) el.innerHTML = h.map(x => `${dataBR(x.data, true)}: <b style="color:var(--tinta)">${esc(x.onde || '-')}</b> (${esc(x.situacao)})${x.observacao ? ' · ' + esc(x.observacao) : ''}${x.por ? ' · ' + esc(x.por) : ''}`).join('<br>') || 'Sem histórico.';
+  });
+}
+
+CADS.ctrltipos = { nome: 'Tipos de controle', tabela: 'controles_tipos', chave: 'nome', ordem: 'ordem', apagar: true,
+  campos: [['nome', 'Nome do tipo (ex.: Universal KT901)'], ['ordem', 'Ordem na lista', 'num'], ['ativo', 'Ativo', 'bool']],
+  linha: r => [r.nome, 'Ordem ' + r.ordem, r.ativo ? '' : '<span class="tag">Inativo</span>'] };
 /* ================= início do app ================= */
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { S.user = null; } });
