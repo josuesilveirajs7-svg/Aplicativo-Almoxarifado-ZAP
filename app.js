@@ -1129,7 +1129,7 @@ TELAS.ctrl = async m => {
       .sort((a, b) => a.tipo.localeCompare(b.tipo) || (Number(a.numero) - Number(b.numero)) || a.numero.localeCompare(b.numero));
     $('#ct-qtd').textContent = l.length;
     $('#ct-l').innerHTML = l.slice(0, 400).map(c => `<div class="item" data-id="${c.id}"><div class="foto" style="color:var(--tinta)">${esc(c.numero)}</div>
-      <div class="tx"><b>${esc(nomeCtrl(c))}</b><small>${c.modelo ? esc(c.modelo) + ' · ' : ''}${esc(c.onde || '-')} · desde ${dataBR(c.desde)}</small></div>${tagCtrl(c.situacao)}</div>`).join('') || '<div class="vazio">Nenhum controle cadastrado com esse filtro.</div>';
+      <div class="tx"><b>${esc(nomeCtrl(c))}</b><small>${c.modelo ? esc(c.modelo) + ' · ' : ''}${esc(c.onde || '-')} · ${['Com técnico', 'No cliente'].includes(c.situacao) ? 'saiu' : 'desde'} ${dataBR(c.desde)}</small></div>${tagCtrl(c.situacao)}</div>`).join('') || '<div class="vazio">Nenhum controle cadastrado com esse filtro.</div>';
     $$('#ct-l [data-id]').forEach(el => el.onclick = () => moverControle(lista.find(c => String(c.id) === el.dataset.id)));
   };
   const buscar = () => {
@@ -1141,8 +1141,8 @@ TELAS.ctrl = async m => {
     r.innerHTML = achados.map(c => `<div class="cartao" style="box-shadow:none;border:1px solid var(--linha);background:var(--sup2);margin:12px 0 0">
       <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><b style="font-size:1.05rem">${esc(nomeCtrl(c))}</b>${c.modelo ? `<div class="muted">Modelo ${esc(c.modelo)}</div>` : ''}
       <div style="font-size:1.25rem;font-weight:800;margin-top:6px;letter-spacing:-.01em">${esc(c.onde || '-')}</div>
-      <div class="muted">desde ${dataBR(c.desde, true)}${c.observacao ? ' · ' + esc(c.observacao) : ''}</div></div>${tagCtrl(c.situacao)}</div>
-      <div class="linha-btns" style="margin-top:12px"><button class="btn cheio" data-mv="${c.id}">Mudar local</button></div></div>`).join('');
+      <div class="muted">${['Com técnico', 'No cliente'].includes(c.situacao) ? 'Saiu em ' + dataBR(c.desde) + ' (há ' + haQuanto(c.desde) + ')' : 'Desde ' + dataBR(c.desde)}${c.observacao ? ' · ' + esc(c.observacao) : ''}</div></div>${tagCtrl(c.situacao)}</div>
+      <div class="linha-btns" style="margin-top:12px"><button class="btn cheio" data-mv="${c.id}">${c.situacao === 'No almoxarifado' ? 'Registrar saída' : 'Mudar local'}</button></div></div>`).join('');
     $$('[data-mv]', r).forEach(b => b.onclick = () => moverControle(lista.find(c => String(c.id) === b.dataset.mv)));
   };
   $('#ct-ir').onclick = buscar;
@@ -1204,30 +1204,46 @@ function novoControle(lote) {
 
 async function moverControle(ct) {
   if (!ct) return;
+  const fora = s => ['Com técnico', 'No cliente'].includes(s);
+  const sitInicial = ct.situacao === 'No almoxarifado' ? 'No cliente' : ct.situacao;
+  const ondeInicial = ct.situacao === 'No almoxarifado' ? '' : (ct.onde || '');
   janela(nomeCtrl(ct) + (ct.modelo ? ' · ' + ct.modelo : ''), `
     <p style="margin:0 0 4px">Agora: <b>${esc(ct.onde || '-')}</b> ${tagCtrl(ct.situacao)}</p>
-    <p class="muted" style="margin:0">desde ${dataBR(ct.desde, true)}</p>
-    <label class="campo"><span>Nova situação</span><select id="mv-sit">${SIT_CTRL.map(s => `<option ${s === ct.situacao ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
-    <label class="campo"><span>Onde vai ficar (técnico, cliente, evento, ALMOX…)</span><input id="mv-onde" list="mv-lugares" value="${esc(ct.onde || '')}"><datalist id="mv-lugares">${sugestoesOnde().map(l => `<option value="${esc(l)}">`).join('')}</datalist></label>
+    <p class="muted" style="margin:0">${fora(ct.situacao) ? 'Saiu em' : 'Desde'} ${dataBR(ct.desde)}${fora(ct.situacao) && ct.desde ? ' (há ' + haQuanto(ct.desde) + ')' : ''}</p>
+    <label class="campo"><span>Para onde vai</span><select id="mv-sit">${SIT_CTRL.map(s => `<option ${s === sitInicial ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+    <label class="campo"><span id="mv-onde-rot">Nome do cliente</span><input id="mv-onde" list="mv-lugares" value="${esc(ondeInicial)}" placeholder="Digite o nome" autocomplete="off"><datalist id="mv-lugares">${sugestoesOnde().map(l => `<option value="${esc(l)}">`).join('')}</datalist></label>
+    <label class="campo"><span id="mv-data-rot">Data que saiu</span><input type="date" id="mv-data" value="${hojeK()}" max="${hojeK()}"></label>
     <label class="campo"><span>Observação (opcional)</span><input id="mv-obs" value="${esc(ct.observacao || '')}"></label>
-    <div class="linha-btns"><button class="btn" id="mv-almox">Voltou para o almoxarifado</button><button class="btn cheio" id="mv-ok">Salvar</button></div>
+    <div class="linha-btns">${ct.situacao !== 'No almoxarifado' ? '<button class="btn" id="mv-almox">Voltou para o almoxarifado</button>' : ''}<button class="btn cheio" id="mv-ok">Salvar</button></div>
     <details style="margin-top:14px"><summary class="muted" style="cursor:pointer">Corrigir tipo, número ou modelo</summary>
       <label class="campo"><span>Modelo</span><input id="mv-mod" list="mv-mods" value="${esc(ct.modelo || '')}"><datalist id="mv-mods">${modelosCtrl().map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
       <div class="grade2"><label class="campo"><span>Tipo</span><select id="mv-tipo">${CTRL.tipos.map(t => `<option ${t.nome === ct.tipo ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label>
       <label class="campo"><span>Número</span><input id="mv-num" value="${esc(ct.numero)}"></label></div></details>
     <div class="titulo-sec">Histórico</div><div id="mv-hist" class="muted">Carregando…</div>`, async c => {
-    const salvar = async (situacao, onde, obs) => {
-      const tipo = c.querySelector('#mv-tipo').value, numero = numCtrl(c.querySelector('#mv-num').value) || ct.numero;
-      const mudouLugar = situacao !== ct.situacao || onde !== (ct.onde || '');
-      const upd = { situacao, onde, observacao: obs, tipo, numero, modelo: c.querySelector('#mv-mod').value.trim() };
-      if (mudouLugar) upd.desde = new Date().toISOString();
-      await q(sb.from('controles').update(upd).eq('id', ct.id));
-      if (mudouLugar) await q(sb.from('controles_movimentos').insert({ controle_id: ct.id, situacao, onde, observacao: obs, por: nomeEu() }));
-      fecharJanela(); toast(mudouLugar ? `Controle nº ${numero}: ${onde || situacao}` : 'Salvo'); rotear();
+    const sel = c.querySelector('#mv-sit'), onde = c.querySelector('#mv-onde');
+    const ajustar = () => {
+      const v = sel.value;
+      c.querySelector('#mv-onde-rot').textContent = v === 'No cliente' ? 'Nome do cliente' : v === 'Com técnico' ? 'Nome do técnico' : 'Onde vai ficar';
+      c.querySelector('#mv-data-rot').textContent = fora(v) ? 'Data que saiu' : 'Data';
+      if (v === 'No almoxarifado' && !onde.value.trim()) onde.value = 'ALMOX';
+      if (fora(v) && onde.value.trim() === 'ALMOX') onde.value = '';
     };
-    c.querySelector('#mv-ok').onclick = e => ocupado(e.target, () => salvar(c.querySelector('#mv-sit').value, c.querySelector('#mv-onde').value.trim(), c.querySelector('#mv-obs').value.trim()));
-    c.querySelector('#mv-almox').onclick = e => ocupado(e.target, () => salvar('No almoxarifado', 'ALMOX', c.querySelector('#mv-obs').value.trim()));
-    c.querySelector('#mv-sit').onchange = ev => { if (ev.target.value === 'No almoxarifado' && !c.querySelector('#mv-onde').value.trim()) c.querySelector('#mv-onde').value = 'ALMOX'; };
+    sel.onchange = ajustar; ajustar();
+    setTimeout(() => { if (!onde.value) onde.focus(); }, 250);
+    const quando = () => { const d = c.querySelector('#mv-data').value; return !d || d === hojeK() ? new Date().toISOString() : d + 'T12:00:00-03:00'; };
+    const salvar = async (situacao, lugar, obs) => {
+      if (fora(situacao) && !lugar) throw new Error(situacao === 'No cliente' ? 'Digite o nome do cliente.' : 'Digite o nome do técnico.');
+      const tipo = c.querySelector('#mv-tipo').value, numero = numCtrl(c.querySelector('#mv-num').value) || ct.numero;
+      const mudouLugar = situacao !== ct.situacao || lugar !== (ct.onde || '');
+      const upd = { situacao, onde: lugar, observacao: obs, tipo, numero, modelo: c.querySelector('#mv-mod').value.trim() };
+      const dt = quando();
+      if (mudouLugar) upd.desde = dt;
+      await q(sb.from('controles').update(upd).eq('id', ct.id));
+      if (mudouLugar) await q(sb.from('controles_movimentos').insert({ controle_id: ct.id, data: dt, situacao, onde: lugar, observacao: obs, por: nomeEu() }));
+      fecharJanela(); toast(mudouLugar ? `Controle nº ${numero}: ${lugar || situacao}` : 'Salvo'); rotear();
+    };
+    c.querySelector('#mv-ok').onclick = e => ocupado(e.target, () => salvar(sel.value, onde.value.trim(), c.querySelector('#mv-obs').value.trim()));
+    const va = c.querySelector('#mv-almox'); if (va) va.onclick = e => ocupado(e.target, () => salvar('No almoxarifado', 'ALMOX', ''));
     const h = await q(sb.from('controles_movimentos').select('*').eq('controle_id', ct.id).order('data', { ascending: false }).limit(15));
     const el = c.querySelector('#mv-hist');
     if (el) el.innerHTML = h.map(x => `${dataBR(x.data, true)}: <b style="color:var(--tinta)">${esc(x.onde || '-')}</b> (${esc(x.situacao)})${x.observacao ? ' · ' + esc(x.observacao) : ''}${x.por ? ' · ' + esc(x.por) : ''}`).join('<br>') || 'Sem histórico.';
