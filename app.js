@@ -111,16 +111,67 @@ async function enviarPdf(blob, caminho) {
 }
 
 /* Assinatura no dedo */
+/* Assinatura: o campo vira um botão; ao tocar, abre em tela cheia para assinar com espaço */
 function ligarAssinatura(cv) {
-  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-  cv.width = r.width * dpr; cv.height = r.height * dpr;
-  const g = cv.getContext('2d'); g.scale(dpr, dpr); g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111';
-  let des = false, usado = false;
+  const rotulo = ((cv.closest('label') || {}).querySelector ? (cv.closest('label').querySelector('span') || {}).textContent : '') || 'Assinatura';
+  const titulo = String(rotulo).replace(/\s*\(.*\)\s*$/, '');
+  const box = document.createElement('button');
+  box.type = 'button'; box.className = 'assin-box';
+  cv.replaceWith(box);
+  let img = '';
+  const desenharBox = () => {
+    box.innerHTML = img ? `<img src="${img}" alt="Assinatura">` : `<svg class="i" viewBox="0 0 24 24"><path d="M3 17c3-1 4-6 6-6s1 5 3 5 2-3 4-3 2 2 5 2M4 21h16"/></svg><span>Toque para assinar</span>`;
+    box.classList.toggle('feita', !!img);
+  };
+  desenharBox();
+  box.onclick = e => { e.preventDefault(); abrirTelaAssinatura(titulo, r => { if (r !== null) { img = r; desenharBox(); } }); };
+  return { limpar() { img = ''; desenharBox(); }, usado: () => !!img, png: () => img };
+}
+function abrirTelaAssinatura(rotulo, fim) {
+  const tela = document.createElement('div');
+  tela.className = 'assin-tela';
+  tela.innerHTML = `<div class="assin-topo"><b>${esc(rotulo)}</b><span class="muted">Assine com o dedo. Vire o celular para ter mais espaço.</span></div>
+    <div class="assin-area"><canvas></canvas><div class="assin-linha"></div></div>
+    <div class="assin-botoes"><button class="btn" data-a="cancelar">Cancelar</button><button class="btn" data-a="limpar">Limpar</button><button class="btn cheio" data-a="ok">Confirmar assinatura</button></div>`;
+  document.body.appendChild(tela);
+  const cv = tela.querySelector('canvas'), area = tela.querySelector('.assin-area');
+  let g, usado = false, des = false;
+  const dimensionar = () => {
+    const ant = usado ? cv.toDataURL() : null, dpr = window.devicePixelRatio || 1, r = area.getBoundingClientRect();
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px';
+    g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111';
+    if (ant) { const i = new Image(); i.onload = () => g.drawImage(i, 0, 0, r.width, r.height); i.src = ant; }
+  };
+  requestAnimationFrame(dimensionar);
+  window.addEventListener('resize', dimensionar);
+  try { if (document.documentElement.requestFullscreen && matchMedia('(pointer:coarse)').matches) document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) {}
   const pt = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-  cv.onpointerdown = e => { des = true; usado = true; cv.setPointerCapture(e.pointerId); const [x, y] = pt(e); g.beginPath(); g.moveTo(x, y); };
+  cv.onpointerdown = e => { des = true; usado = true; cv.setPointerCapture(e.pointerId); const [x, y] = pt(e); g.beginPath(); g.moveTo(x, y); g.lineTo(x + .1, y + .1); g.stroke(); };
   cv.onpointermove = e => { if (!des) return; const [x, y] = pt(e); g.lineTo(x, y); g.stroke(); };
   cv.onpointerup = cv.onpointercancel = () => des = false;
-  return { limpar() { g.clearRect(0, 0, cv.width, cv.height); usado = false; }, usado: () => usado, png: () => usado ? cv.toDataURL('image/png') : '' };
+  const fechar = res => {
+    window.removeEventListener('resize', dimensionar);
+    try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {}
+    try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+    tela.remove(); fim(res);
+  };
+  tela.querySelector('[data-a="cancelar"]').onclick = () => fechar(null);
+  tela.querySelector('[data-a="limpar"]').onclick = () => { g.clearRect(0, 0, cv.width, cv.height); usado = false; };
+  tela.querySelector('[data-a="ok"]').onclick = () => {
+    if (!usado) return toast('Faça a assinatura antes de confirmar.', true);
+    fechar(recortarAssinatura(cv));
+  };
+}
+/* Recorta o espaço em branco em volta da assinatura */
+function recortarAssinatura(cv) {
+  const g = cv.getContext('2d'), w = cv.width, h = cv.height, d = g.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 10) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0 || y1 <= y0) return cv.toDataURL('image/png');
+  const m = 16; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w, x1 + m); y1 = Math.min(h, y1 + m);
+  const o = document.createElement('canvas'); o.width = x1 - x0; o.height = y1 - y0;
+  o.getContext('2d').drawImage(cv, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return o.toDataURL('image/png');
 }
 
 /* ---------------- PDF ---------------- */
@@ -169,7 +220,11 @@ async function gerarPdf({ titulo, subtitulo, info, head, body, texto, assinatura
     const larg = (W - 2 * M - 10 * (assinaturas.length - 1)) / assinaturas.length;
     assinaturas.forEach((a, i) => {
       const x = M + i * (larg + 10);
-      if (a.img) doc.addImage(a.img, 'PNG', x + 5, y, larg - 10, 26);
+      if (a.img) {
+        const pr = doc.getImageProperties ? doc.getImageProperties(a.img) : { width: 3, height: 1 };
+        const esc2 = Math.min((larg - 10) / pr.width, 26 / pr.height), iw = pr.width * esc2, ih = pr.height * esc2;
+        doc.addImage(a.img, 'PNG', x + (larg - iw) / 2, y + 26 - ih, iw, ih);
+      }
       doc.setDrawColor(120); doc.line(x, y + 28, x + larg, y + 28);
       doc.setFontSize(9); doc.setTextColor(60); doc.text(a.label, x + larg / 2, y + 33, { align: 'center' });
     });
