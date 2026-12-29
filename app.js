@@ -1084,6 +1084,8 @@ const SIT_CTRL = ['No almoxarifado', 'Com técnico', 'No cliente', 'Em manutenç
 const tagCtrl = s => `<span class="tag ${{ 'No almoxarifado': 'ok', 'Com técnico': 'uso', 'No cliente': 'fixo', 'Em manutenção': 'alerta', 'Defeito': 'ruim', 'Perdido': 'ruim', 'Inativo': '' }[s] || ''}">${esc(s)}</span>`;
 const CTRL = { lista: [], tipos: [], busca: '', tipo: '', sit: '' };
 const normNum = v => String(v || '').trim().replace(/^0+(?=\d)/, '').toUpperCase();
+/* Guarda número com 2 dígitos (01, 02…), igual às etiquetas */
+const numCtrl = v => { const n = normNum(v); return /^\d$/.test(n) ? '0' + n : n; };
 
 TELAS.ctrl = async m => {
   titulo('Controles');
@@ -1170,12 +1172,12 @@ function novoControle(lote) {
         const de = parseInt(c.querySelector('#nc-de').value, 10), ate = parseInt(c.querySelector('#nc-ate').value, 10);
         if (!(de > 0) || !(ate >= de)) throw new Error('Preencha "do número" e "até o número" (o segundo maior ou igual ao primeiro).');
         if (ate - de > 999) throw new Error('No máximo 1.000 controles por vez.');
-        for (let i = de; i <= ate; i++) nums.push(String(i));
+        for (let i = de; i <= ate; i++) nums.push(numCtrl(i));
       } else {
-        const n = normNum(c.querySelector('#nc-num').value); if (!n) throw new Error('Preencha o número do controle.'); nums = [n];
+        const n = numCtrl(c.querySelector('#nc-num').value); if (!n) throw new Error('Preencha o número do controle.'); nums = [n];
       }
       const ja = new Set(CTRL.lista.filter(x => x.tipo === tipo).map(x => normNum(x.numero)));
-      const novos = nums.filter(n => !ja.has(n));
+      const novos = nums.filter(n => !ja.has(normNum(n)));
       if (!novos.length) throw new Error(nums.length === 1 ? `O ${tipo} nº ${nums[0]} já está cadastrado.` : 'Todos esses números já estão cadastrados.');
       const agora = new Date().toISOString();
       const criados = [];
@@ -1205,7 +1207,7 @@ async function moverControle(ct) {
       <label class="campo"><span>Número</span><input id="mv-num" value="${esc(ct.numero)}"></label></div></details>
     <div class="titulo-sec">Histórico</div><div id="mv-hist" class="muted">Carregando…</div>`, async c => {
     const salvar = async (situacao, onde, obs) => {
-      const tipo = c.querySelector('#mv-tipo').value, numero = normNum(c.querySelector('#mv-num').value) || ct.numero;
+      const tipo = c.querySelector('#mv-tipo').value, numero = numCtrl(c.querySelector('#mv-num').value) || ct.numero;
       const mudouLugar = situacao !== ct.situacao || onde !== (ct.onde || '');
       const upd = { situacao, onde, observacao: obs, tipo, numero };
       if (mudouLugar) upd.desde = new Date().toISOString();
