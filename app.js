@@ -486,11 +486,19 @@ function novoEmprestimo(depois) {
     <div class="grade2"><label class="campo"><span>Devolver até</span><input type="date" id="ne-prev" value="${amanha}"></label>
     <label class="campo"><span>Entregue por</span><input id="ne-por" value="${esc(nomeEu())}"></label></div>
     <label class="campo"><span>Motivo (opcional)</span><input id="ne-mot"></label>
-    <label class="campo"><span>Assinatura de quem recebe</span><canvas class="assin" id="ne-ass"></canvas></label>
-    <div class="linha-btns"><button class="btn peq" id="ne-limpa">Limpar assinatura</button></div>
+    <div id="ne-assbox" class="oculto"><label class="campo"><span>Assinatura de quem recebe (só para ferramentas com código)</span><canvas class="assin" id="ne-ass"></canvas></label>
+    <div class="linha-btns"><button class="btn peq" id="ne-limpa">Limpar assinatura</button></div></div>
+    <p class="muted" id="ne-avulso">Empréstimo avulso (itens sem código) não pede assinatura nem gera termo.</p>
     <div class="linha-btns" style="margin-top:12px"><button class="btn cheio larg" id="ne-ok">Registrar empréstimo</button></div>`, c => {
-    const ass = ligarAssinatura(c.querySelector('#ne-ass'));
-    c.querySelector('#ne-limpa').onclick = () => ass.limpar();
+    let ass = null;
+    const atualizaAss = () => {
+      const comCodigo = $$('#ne-lista input:checked', c).length > 0;
+      c.querySelector('#ne-assbox').classList.toggle('oculto', !comCodigo);
+      c.querySelector('#ne-avulso').classList.toggle('oculto', comCodigo);
+      if (comCodigo && !ass) ass = ligarAssinatura(c.querySelector('#ne-ass'));
+    };
+    $$('#ne-lista input', c).forEach(i => i.onchange = atualizaAss);
+    c.querySelector('#ne-limpa').onclick = () => ass && ass.limpar();
     c.querySelector('#ne-busca').oninput = e => { const t = norm(e.target.value); $$('#ne-lista label', c).forEach(l => l.style.display = l.dataset.t.includes(t) ? '' : 'none'); };
     c.querySelector('#ne-ok').onclick = e => ocupado(e.target, async () => {
       const func = funcDe(c.querySelector('#ne-func').value);
@@ -498,7 +506,7 @@ function novoEmprestimo(depois) {
       const cods = $$('#ne-lista input:checked', c).map(i => i.value);
       const div = c.querySelector('#ne-div').value.split('\n').map(s => s.trim()).filter(Boolean);
       if (!cods.length && !div.length) throw new Error('Escolha pelo menos um item.');
-      if (!ass.usado()) throw new Error('Falta a assinatura de quem recebe.');
+      if (cods.length && !(ass && ass.usado())) throw new Error('Falta a assinatura de quem recebe.');
       const id = 'EMP-' + carimbo();
       const ok = [], erros = [];
       for (const cod of cods) {
@@ -511,7 +519,7 @@ function novoEmprestimo(depois) {
       const reg = { id, tecnico: func.nome, func_codigo: func.codigo, ferramentas: linhas.join('\n'), itens: linhas.length, codigos: ok,
         motivo: c.querySelector('#ne-mot').value.trim(), previsao: prev ? prev + 'T12:00:00-03:00' : null, situacao: 'Emprestado', entregue_por: c.querySelector('#ne-por').value.trim() };
       await q(sb.from('emprestimos').insert(reg));
-      try {
+      if (ok.length) try {
         const blob = await gerarPdf({ titulo: 'Termo de empréstimo', subtitulo: id,
           info: [['Funcionário', `${func.nome} (${func.codigo})`], ['Data', dataBR(new Date(), true)], ['Devolver até', prev ? kBR(prev) : '-'], ['Motivo', reg.motivo || '-'], ['Entregue por', reg.entregue_por || '-']],
           head: ['#', 'Item'], body: linhas.map((l, i) => [i + 1, l]),
@@ -539,10 +547,11 @@ function verEmprestimo(e, depois) {
     ${aberto ? `<div class="titulo-sec">Registrar devolução</div>
       <label class="campo"><span>Recebido por</span><input id="dv-por" value="${esc(nomeEu())}"></label>
       <label class="campo"><span>Observação (estado, faltas…)</span><input id="dv-obs"></label>
-      <label class="campo"><span>Assinatura de quem devolve (opcional)</span><canvas class="assin" id="dv-ass"></canvas></label>
+      ${(e.codigos || []).length ? '<label class="campo"><span>Assinatura de quem devolve (opcional)</span><canvas class="assin" id="dv-ass"></canvas></label>' : ''}
       <button class="btn cheio larg" id="dv-ok">Confirmar devolução</button>` : ''}`, c => {
     if (!aberto) return;
-    const ass = ligarAssinatura(c.querySelector('#dv-ass'));
+    const temCod = (e.codigos || []).length > 0;
+    const ass = temCod ? ligarAssinatura(c.querySelector('#dv-ass')) : { png: () => '' };
     c.querySelector('#dv-ok').onclick = ev => ocupado(ev.target, async () => {
       for (const cod of (e.codigos || [])) {
         const f = ferrDe(cod);
@@ -551,7 +560,7 @@ function verEmprestimo(e, depois) {
       }
       const por = c.querySelector('#dv-por').value.trim(), obs = c.querySelector('#dv-obs').value.trim();
       const upd = { situacao: 'Devolvido', devolvido_em: new Date().toISOString(), recebido_por: por, obs_devolucao: obs };
-      try {
+      if (temCod) try {
         const blob = await gerarPdf({ titulo: 'Devolução de empréstimo', subtitulo: e.id,
           info: [['Funcionário', e.tecnico], ['Emprestado em', dataBR(e.data, true)], ['Devolvido em', dataBR(new Date(), true)], ['Recebido por', por || '-'], ['Observação', obs || '-']],
           head: ['#', 'Item'], body: String(e.ferramentas || '').split('\n').map((l, i) => [i + 1, l]),
